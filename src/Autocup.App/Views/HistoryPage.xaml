@@ -1,0 +1,67 @@
+<Page
+    x:Class="Autocup.App.Views.HistoryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid RowSpacing="16" MaxWidth="1040">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Backup Session History &amp; Audit Logs" Style="{StaticResource TitleTextBlockStyle}" />
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+            <TextBox Width="340"
+                     PlaceholderText="Search by card name, ID, path, or filename..."
+                     Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Content="Search"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Command="{x:Bind ViewModel.SearchCommand}" />
+        </StackPanel>
+
+        <Grid Grid.Row="2" ColumnSpacing="20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ListView ItemsSource="{x:Bind ViewModel.Sessions}"
+                      SelectedItem="{x:Bind ViewModel.SelectedSession, Mode=TwoWay}">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Padding="8" Spacing="4">
+                            <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Status}" FontSize="12" />
+                            <TextBlock Text="{Binding DestinationPath}" FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <StackPanel Grid.Column="1" Spacing="12">
+                <Button Content="Open Destination Folder in Explorer"
+                        Command="{x:Bind ViewModel.OpenDestinationFolderCommand}"
+                        CommandParameter="{x:Bind ViewModel.SelectedSession.DestinationPath, Mode=OneWay}" />
+                <ListView ItemsSource="{x:Bind ViewModel.SelectedSession.Files, Mode=OneWay}" MaxHeight="480">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnSpacing="12" Padding="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding FileName}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Outcome}" />
+                                <TextBlock Grid.Column="2" Text="{Binding Checksum}" FontFamily="Cascadia Code, Consolas" FontSize="11" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Page>

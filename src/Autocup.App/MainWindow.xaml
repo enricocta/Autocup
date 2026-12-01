@@ -1,0 +1,45 @@
+<Window
+    x:Class="Autocup.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:media="using:Microsoft.UI.Xaml.Media"
+    xmlns:tb="using:H.NotifyIcon"
+    Title="Autocup — Automated Media Ingestion">
+
+    <Window.SystemBackdrop>
+        <media:MicaBackdrop Kind="BaseAlt" />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <tb:TaskbarIcon
+            x:Name="TrayIcon"
+            IconSource="/Assets/Autocup.ico"
+            ToolTipText="Autocup — Watching for memory cards"
+            LeftClickCommand="{x:Bind ShowWindowCommand}">
+            <tb:TaskbarIcon.ContextFlyout>
+                <MenuFlyout>
+                    <MenuFlyoutItem Text="Open Autocup" Click="OnOpenWindowClick" />
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Exit Autocup" Click="OnExitAppClick" />
+                </MenuFlyout>
+            </tb:TaskbarIcon.ContextFlyout>
+        </tb:TaskbarIcon>
+
+        <NavigationView
+            x:Name="RootNav"
+            PaneDisplayMode="Left"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="True"
+            SelectionChanged="OnNavigationSelectionChanged">
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Dashboard &amp; Live Activity" Tag="Dashboard" Icon="Sync" IsSelected="True" />
+                <NavigationViewItem Content="Rules &amp; Folder Tree" Tag="Rules" Icon="Folder" />
+                <NavigationViewItem Content="Memory Cards" Tag="Cards" Icon="SaveLocal" />
+                <NavigationViewItem Content="History &amp; Logs" Tag="History" Icon="List" />
+            </NavigationView.MenuItems>
+
+            <Frame x:Name="ContentFrame" Padding="24,16" />
+        </NavigationView>
+    </Grid>
+</Window>
