@@ -1,4 +1,4 @@
-using Autocup.Core.Abstractions;
+﻿using Autocup.Core.Abstractions;
 using Autocup.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,9 +50,8 @@ public sealed class SqliteHistoryRepository(IDbContextFactory<AutocupDbContext> 
     public async Task<List<CardProfile>> GetAllCardProfilesAsync(CancellationToken ct)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.CardProfiles.AsNoTracking()
-            .OrderByDescending(c => c.LastSeenAt)
-            .ToListAsync(ct);
+        var profiles = await db.CardProfiles.AsNoTracking().ToListAsync(ct);
+        return profiles.OrderByDescending(c => c.LastSeenAt).ToList();
     }
 
     public async Task UpsertCardProfileAsync(CardProfile profile, CancellationToken ct)
@@ -95,9 +94,12 @@ public sealed class SqliteHistoryRepository(IDbContextFactory<AutocupDbContext> 
         var startOfDay = new DateTimeOffset(localDate.ToDateTime(TimeOnly.MinValue), DateTimeOffset.Now.Offset);
         var endOfDay = startOfDay.AddDays(1);
 
-        var count = await db.Sessions
-            .CountAsync(s => s.CardIdentifier == uniqueCardId && s.StartedAt >= startOfDay && s.StartedAt < endOfDay, ct);
+        var timestamps = await db.Sessions.AsNoTracking()
+            .Where(s => s.CardIdentifier == uniqueCardId)
+            .Select(s => s.StartedAt)
+            .ToListAsync(ct);
 
+        var count = timestamps.Count(startedAt => startedAt >= startOfDay && startedAt < endOfDay);
         return count + 1;
     }
 
@@ -106,11 +108,15 @@ public sealed class SqliteHistoryRepository(IDbContextFactory<AutocupDbContext> 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var normalizedPrefix = cardFolderPath.TrimEnd('\\') + "\\";
 
-        return await db.Sessions.AsNoTracking()
+        var matches = await db.Sessions.AsNoTracking()
             .Where(s => s.DestinationPath.StartsWith(normalizedPrefix) || s.DestinationPath == cardFolderPath)
+            .Select(s => new { s.CardIdentifier, s.StartedAt })
+            .ToListAsync(ct);
+
+        return matches
             .OrderByDescending(s => s.StartedAt)
             .Select(s => s.CardIdentifier)
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefault();
     }
 
     public async Task<bool> WasFilePreviouslyBackedUpAsync(
@@ -178,6 +184,7 @@ public sealed class SqliteHistoryRepository(IDbContextFactory<AutocupDbContext> 
                 s.Files.Any(f => f.FileName.Contains(term)));
         }
 
-        return await query.OrderByDescending(s => s.StartedAt).Take(100).ToListAsync(ct);
+        var results = await query.ToListAsync(ct);
+        return results.OrderByDescending(s => s.StartedAt).Take(100).ToList();
     }
 }

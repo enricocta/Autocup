@@ -1,38 +1,5 @@
-## Visual Studio / .NET / WinUI 3
-.vs/
-.vscode/
-.idea/
-[Bb]in/
-[Oo]bj/
-[Ll]og/
-[Ll]ogs/
-AppPackages/
-BundleArtifacts/
+﻿bin/
+obj/
 artifacts/
+.vs/
 *.user
-*.suo
-*.userosscache
-*.sln.docstates
-*.appx
-*.msix
-*.msixbundle
-*.appxsym
-*.cer
-*.pfx
-
-## Test & Coverage
-TestResults/
-*.trx
-*.coverage
-*.coveragexml
-
-## Local Databases & User Settings
-*.db
-*.db-shm
-*.db-wal
-settings.json
-
-## OS Files
-Thumbs.db
-Desktop.ini
-.DS_Store

@@ -1,9 +1,11 @@
-using Autocup.App.Services;
+﻿using Autocup.App.Services;
 using Autocup.App.Views;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics;
 
 namespace Autocup.App;
 
@@ -15,10 +17,20 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();
         ShowWindowCommand = new RelayCommand(RestoreWindow);
+        InitializeComponent();
+
+        try
+        {
+            AppWindow.Resize(new SizeInt32(1180, 780));
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
+            if (File.Exists(iconPath))
+                TrayIcon.IconSource = new BitmapImage(new Uri(iconPath));
+        }
+        catch { }
+
         Closed += OnWindowClosed;
-        ContentFrame.Navigate(typeof(DashboardPage));
+        RootNav.SelectedItem = RootNav.MenuItems[0];
     }
 
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
