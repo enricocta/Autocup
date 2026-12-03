@@ -173,8 +173,10 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         var recent = await _repository.SearchSessionsAsync(null, null, CancellationToken.None);
         RecentSessions.Clear();
-        foreach (var item in recent.Take(8))
+        foreach (var item in recent.Take(4))
             RecentSessions.Add(item);
     }
 }
+
+
 

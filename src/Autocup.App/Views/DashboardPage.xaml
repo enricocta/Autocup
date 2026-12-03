@@ -46,7 +46,7 @@
 
         <TextBlock Grid.Row="1" Text="Recent Sessions" Style="{StaticResource BodyStrongTextBlockStyle}" />
 
-        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.RecentSessions}" SelectionMode="None">
+        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.RecentSessions}" SelectionMode="None" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <Border Padding="10,6" Margin="0,2" CornerRadius="4"
@@ -69,3 +69,5 @@
         </ListView>
     </Grid>
 </Page>
+
+

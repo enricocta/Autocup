@@ -25,7 +25,9 @@
             </Grid.ColumnDefinitions>
 
             <ListView ItemsSource="{x:Bind ViewModel.Sessions}"
-                      SelectedItem="{x:Bind ViewModel.SelectedSession, Mode=TwoWay}">
+                      SelectedItem="{x:Bind ViewModel.SelectedSession, Mode=TwoWay}"
+                      ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Padding="4" Spacing="2">
@@ -46,7 +48,10 @@
                 <Button Content="Open Destination Folder"
                         Command="{x:Bind ViewModel.OpenDestinationFolderCommand}"
                         CommandParameter="{x:Bind ViewModel.SelectedSession.DestinationPath, Mode=OneWay}" />
-                <ListView Grid.Row="1" ItemsSource="{x:Bind ViewModel.SelectedSession.Files, Mode=OneWay}">
+                <ListView Grid.Row="1"
+                          ItemsSource="{x:Bind ViewModel.SelectedSession.Files, Mode=OneWay}"
+                          ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <Grid ColumnSpacing="8" Padding="2">

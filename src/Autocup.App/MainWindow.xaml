@@ -38,7 +38,9 @@
                 <NavigationViewItem Content="History" Tag="History" Icon="List" />
             </NavigationView.MenuItems>
 
-            <Frame x:Name="ContentFrame" Padding="16,10" />
+            <Frame x:Name="ContentFrame" Padding="16,10" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
         </NavigationView>
     </Grid>
 </Window>
+
+

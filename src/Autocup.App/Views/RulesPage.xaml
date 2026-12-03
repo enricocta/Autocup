@@ -3,82 +3,109 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer>
-        <StackPanel Spacing="10">
-            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="6" Padding="10">
-                <StackPanel Spacing="2">
-                    <TextBlock Text="Live Output Path Preview" FontWeight="SemiBold" FontSize="12" />
-                    <TextBlock Text="{x:Bind ViewModel.LivePhotoPreviewPath, Mode=OneWay}"
-                               FontFamily="Cascadia Code, Consolas" FontSize="11" IsTextSelectionEnabled="True" />
-                    <TextBlock Text="{x:Bind ViewModel.LiveVideoPreviewPath, Mode=OneWay}"
-                               FontFamily="Cascadia Code, Consolas" FontSize="11" IsTextSelectionEnabled="True" />
-                </StackPanel>
-            </Border>
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-            <Grid ColumnSpacing="12" RowSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="185" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <ComboBox Header="Date Format"
-                          IsEditable="True"
-                          ItemsSource="{x:Bind ViewModel.DateFormatPresets}"
-                          Text="{x:Bind ViewModel.SelectedDateFormat, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                          HorizontalAlignment="Stretch" />
-
-                <TextBox Grid.Column="1"
-                         Header="Folder Template ({date}, {camera}, {card_name}, {media_type}, {card_id}, {session_index})"
-                         Text="{x:Bind ViewModel.FolderTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                <ComboBox Grid.Row="1"
-                          Header="Media Filter"
-                          ItemsSource="{x:Bind ViewModel.BackupModes}"
-                          SelectedItem="{x:Bind ViewModel.SelectedBackupMode, Mode=TwoWay}"
-                          HorizontalAlignment="Stretch" />
-
-                <ComboBox Grid.Row="1" Grid.Column="1"
-                          Header="Duplicate Policy"
-                          ItemsSource="{x:Bind ViewModel.DuplicatePolicies}"
-                          SelectedItem="{x:Bind ViewModel.SelectedDuplicatePolicy, Mode=TwoWay}"
-                          HorizontalAlignment="Stretch" />
-
-                <TextBox Grid.Row="2" Grid.ColumnSpan="2"
-                         Header="Duplicate Rename Pattern ({name}, {n}, {ext})"
-                         Text="{x:Bind ViewModel.DuplicateRenamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            </Grid>
-
+        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1" CornerRadius="6" Padding="10,6">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="2">
-                    <CheckBox Content="Prompt before backup (Toast)" IsChecked="{x:Bind ViewModel.PromptBeforeBackup, Mode=TwoWay}" />
-                    <CheckBox Content="Auto-create target folders" IsChecked="{x:Bind ViewModel.AutoCreateFolders, Mode=TwoWay}" />
-                    <CheckBox Content="SHA-256 checksum verification" IsChecked="{x:Bind ViewModel.VerifyChecksum, Mode=TwoWay}" />
+                <StackPanel Spacing="1">
+                    <TextBlock Text="Photo Output Preview" FontWeight="SemiBold" FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{x:Bind ViewModel.LivePhotoPreviewPath, Mode=OneWay}"
+                               ToolTipService.ToolTip="{x:Bind ViewModel.LivePhotoPreviewPath, Mode=OneWay}"
+                               FontFamily="Cascadia Code, Consolas" FontSize="11"
+                               TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="2">
-                    <CheckBox Content="Auto-eject card when done" IsChecked="{x:Bind ViewModel.AutoEjectCard, Mode=TwoWay}" />
-                    <CheckBox Content="Auto-format card (whitelist only)" IsChecked="{x:Bind ViewModel.AutoFormatCard, Mode=TwoWay}" />
+                <StackPanel Grid.Column="1" Spacing="1">
+                    <TextBlock Text="Video Output Preview" FontWeight="SemiBold" FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{x:Bind ViewModel.LiveVideoPreviewPath, Mode=OneWay}"
+                               ToolTipService.ToolTip="{x:Bind ViewModel.LiveVideoPreviewPath, Mode=OneWay}"
+                               FontFamily="Cascadia Code, Consolas" FontSize="11"
+                               TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
                 </StackPanel>
             </Grid>
+        </Border>
 
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="Save Rules"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Command="{x:Bind ViewModel.SaveRulesCommand}" />
-                <TextBlock Text="{x:Bind ViewModel.SaveFeedback, Mode=OneWay}"
-                           VerticalAlignment="Center" FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Grid Grid.Row="1" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="155" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox Header="Date Format"
+                      IsEditable="True"
+                      ItemsSource="{x:Bind ViewModel.DateFormatPresets}"
+                      Text="{x:Bind ViewModel.SelectedDateFormat, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                      HorizontalAlignment="Stretch" />
+
+            <TextBox Grid.Column="1"
+                     Header="Folder Template ({date}, {camera}, {card_name}, {media_type}, {card_id})"
+                     Text="{x:Bind ViewModel.FolderTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        </Grid>
+
+        <Grid Grid.Row="2" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="165" />
+                <ColumnDefinition Width="165" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox Header="Media Filter"
+                      ItemsSource="{x:Bind ViewModel.BackupModes}"
+                      SelectedItem="{x:Bind ViewModel.SelectedBackupMode, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" />
+
+            <ComboBox Grid.Column="1"
+                      Header="Duplicate Policy"
+                      ItemsSource="{x:Bind ViewModel.DuplicatePolicies}"
+                      SelectedItem="{x:Bind ViewModel.SelectedDuplicatePolicy, Mode=TwoWay}"
+                      HorizontalAlignment="Stretch" />
+
+            <TextBox Grid.Column="2"
+                     Header="Duplicate Rename ({name}, {n}, {ext})"
+                     Text="{x:Bind ViewModel.DuplicateRenamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        </Grid>
+
+        <Grid Grid.Row="3" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="0">
+                <CheckBox Content="Prompt before backup" IsChecked="{x:Bind ViewModel.PromptBeforeBackup, Mode=TwoWay}" />
+                <CheckBox Content="Auto-create target folders" IsChecked="{x:Bind ViewModel.AutoCreateFolders, Mode=TwoWay}" />
             </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="0">
+                <CheckBox Content="SHA-256 verification" IsChecked="{x:Bind ViewModel.VerifyChecksum, Mode=TwoWay}" />
+                <CheckBox Content="Auto-eject card when done" IsChecked="{x:Bind ViewModel.AutoEjectCard, Mode=TwoWay}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="0">
+                <CheckBox Content="Auto-format (whitelist)" IsChecked="{x:Bind ViewModel.AutoFormatCard, Mode=TwoWay}" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="10">
+            <Button Content="Save Rules"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Command="{x:Bind ViewModel.SaveRulesCommand}" />
+            <TextBlock Text="{x:Bind ViewModel.SaveFeedback, Mode=OneWay}"
+                       VerticalAlignment="Center" FontSize="12"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>
-    </ScrollViewer>
+    </Grid>
 </Page>
