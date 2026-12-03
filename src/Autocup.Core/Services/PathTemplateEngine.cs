@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Autocup.Core.Models;
 
 namespace Autocup.Core.Services;
@@ -31,9 +31,11 @@ public sealed partial class PathTemplateEngine
         MediaCategory category,
         string fileExtension,
         int sessionIndex,
-        Func<string, string?>? existingFolderOwnerLookup = null)
+        Func<string, string?>? existingFolderOwnerLookup = null,
+        string? cameraType = null)
     {
         var sanitizedCardName = SanitizeSegment(string.IsNullOrWhiteSpace(cardName) ? "Untitled_Card" : cardName);
+        var sanitizedCamera = SanitizeSegment(string.IsNullOrWhiteSpace(cameraType) ? "UnknownCamera" : cameraType);
         var shortId = uniqueCardId.Length > 6 ? uniqueCardId[..6].ToUpperInvariant() : uniqueCardId.ToUpperInvariant();
         var formattedDate = FormatDateToken(sessionTime, userDateFormat);
         var cleanExt = fileExtension.TrimStart('.').ToUpperInvariant();
@@ -44,6 +46,8 @@ public sealed partial class PathTemplateEngine
             .Replace("{yy}", sessionTime.LocalDateTime.ToString("yy"), StringComparison.OrdinalIgnoreCase)
             .Replace("{MM}", sessionTime.LocalDateTime.ToString("MM"), StringComparison.OrdinalIgnoreCase)
             .Replace("{dd}", sessionTime.LocalDateTime.ToString("dd"), StringComparison.OrdinalIgnoreCase)
+            .Replace("{camera}", sanitizedCamera, StringComparison.OrdinalIgnoreCase)
+            .Replace("{camera_type}", sanitizedCamera, StringComparison.OrdinalIgnoreCase)
             .Replace("{card_id}", shortId, StringComparison.OrdinalIgnoreCase)
             .Replace("{media_type}", category.ToString(), StringComparison.OrdinalIgnoreCase)
             .Replace("{file_ext}", cleanExt, StringComparison.OrdinalIgnoreCase)

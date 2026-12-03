@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using Autocup.App.Services;
 using Autocup.Core.Abstractions;
 using Autocup.Core.Models;
@@ -27,10 +27,10 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     [ObservableProperty] private RemovableDriveInfo? _selectedDrive;
     [ObservableProperty] private bool _isTransferring;
-    [ObservableProperty] private string _statusHeadline = "Ready — Insert a memory card to begin";
-    [ObservableProperty] private string _currentFileName = "—";
+    [ObservableProperty] private string _statusHeadline = "Ready â€” Insert a memory card to begin";
+    [ObservableProperty] private string _currentFileName = "â€”";
     [ObservableProperty] private double _progressPercentage;
-    [ObservableProperty] private string _transferMetricsText = "0 / 0 files • 0.0 MB/s";
+    [ObservableProperty] private string _transferMetricsText = "0 / 0 files â€¢ 0.0 MB/s";
 
     public DashboardViewModel(
         WindowsDriveWatcher watcher,
@@ -88,11 +88,9 @@ public sealed partial class DashboardViewModel : ObservableObject
                     DateTimeOffset.Now,
                     profile?.DisplayName ?? drive.VolumeLabel,
                     drive.UniqueCardId,
-                    MediaCategory.Photo,
-                    ".ARW",
-                    1);
+                    MediaCategory.Photo, ".ARW", 1, cameraType: drive.CameraType);
                 _toastService.ShowCardInsertedPrompt(drive, preview);
-                StatusHeadline = $"Card detected: {drive.DisplayHeader} — Click 'Scan / Backup Now' or confirm toast";
+                StatusHeadline = $"Card detected: {drive.DisplayHeader} â€” Click 'Scan / Backup Now' or confirm toast";
             }
         });
     }
@@ -150,7 +148,7 @@ public sealed partial class DashboardViewModel : ObservableObject
             ProgressPercentage = update.TotalBytes > 0
                 ? Math.Clamp((update.BytesCopied * 100d) / update.TotalBytes, 0, 100)
                 : 0;
-            TransferMetricsText = $"{update.ProcessedFiles} / {update.TotalFiles} files • {update.MegabytesPerSecond:F1} MB/s";
+            TransferMetricsText = $"{update.ProcessedFiles} / {update.TotalFiles} files â€¢ {update.MegabytesPerSecond:F1} MB/s";
             StatusHeadline = update.PhaseDescription;
         });
 
@@ -179,3 +177,4 @@ public sealed partial class DashboardViewModel : ObservableObject
             RecentSessions.Add(item);
     }
 }
+

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Cryptography;
 using Autocup.Core.Abstractions;
 using Autocup.Core.Models;
@@ -35,7 +35,7 @@ public sealed class IngestionOrchestrator(
 
         var sessionRootPreview = pathEngine.ResolveTargetDirectory(
             destRoot, folderTemplate, dateFormat, sessionStart,
-            effectiveCardName, drive.UniqueCardId, MediaCategory.Photo, ".tmp", sessionIndex);
+            effectiveCardName, drive.UniqueCardId, MediaCategory.Photo, ".tmp", sessionIndex, cameraType: drive.CameraType);
 
         var session = new BackupSessionRecord
         {
@@ -83,7 +83,7 @@ public sealed class IngestionOrchestrator(
                     sourceFile.Extension,
                     sessionIndex,
                     existingFolderOwnerLookup: folder =>
-                        repository.GetFolderCardOwnerAsync(folder, externalCt).GetAwaiter().GetResult());
+                        repository.GetFolderCardOwnerAsync(folder, externalCt).GetAwaiter().GetResult(), cameraType: drive.CameraType);
 
                 if (globalRules.AutoCreateFolders)
                 {
@@ -449,3 +449,4 @@ public sealed class IngestionOrchestrator(
     private static string AppendNote(string? existing, string addition) =>
         string.IsNullOrWhiteSpace(existing) ? addition : $"{existing} | {addition}";
 }
+

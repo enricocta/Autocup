@@ -1,4 +1,4 @@
-using Autocup.App.Services;
+﻿using Autocup.App.Services;
 using Autocup.Core.Models;
 using Autocup.Core.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -28,7 +28,7 @@ public sealed partial class RulesViewModel : ObservableObject
     [ObservableProperty] private bool _includeSidecars = true;
 
     [ObservableProperty] private string _selectedDateFormat = "mm-dd-yy";
-    [ObservableProperty] private string _folderTemplate = @"{date}\{card_name}\{media_type}";
+    [ObservableProperty] private string _folderTemplate = @"{date}\{camera}\{card_name}\{media_type}";
 
     [ObservableProperty] private DuplicatePolicy _selectedDuplicatePolicy = DuplicatePolicy.Skip;
     [ObservableProperty] private string _duplicateRenamePattern = "{name}_dup{n}{ext}";
@@ -56,11 +56,11 @@ public sealed partial class RulesViewModel : ObservableObject
         var sampleTime = DateTimeOffset.Now;
         var photoDir = _pathEngine.ResolveTargetDirectory(
             DestinationRoot, FolderTemplate, SelectedDateFormat, sampleTime,
-            "A7IV_Card1", "9F4A2C1B", MediaCategory.Photo, ".ARW", 1);
+            "Card1", "9F4A2C1B", MediaCategory.Photo, ".ARW", 1, cameraType: "Sony ILCE-7M4");
 
         var videoDir = _pathEngine.ResolveTargetDirectory(
             DestinationRoot, FolderTemplate, SelectedDateFormat, sampleTime,
-            "A7IV_Card1", "9F4A2C1B", MediaCategory.Video, ".MP4", 1);
+            "Card1", "9F4A2C1B", MediaCategory.Video, ".MP4", 1, cameraType: "Sony ILCE-7M4");
 
         LivePhotoPreviewPath = Path.Combine(photoDir, "DSC00123.ARW");
         LiveVideoPreviewPath = Path.Combine(videoDir, "C0045.MP4");
@@ -109,3 +109,4 @@ public sealed partial class RulesViewModel : ObservableObject
         DuplicateRenamePattern = r.DuplicateRenamePattern;
     }
 }
+

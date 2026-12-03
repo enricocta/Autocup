@@ -1,85 +1,82 @@
-<Page
+﻿<Page
     x:Class="Autocup.App.Views.RulesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer>
-        <StackPanel Spacing="20" MaxWidth="920">
-            <TextBlock Text="Rules &amp; Folder Tree Builder" Style="{StaticResource TitleTextBlockStyle}" />
-
+        <StackPanel Spacing="10">
             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16">
-                <StackPanel Spacing="6">
-                    <TextBlock Text="Live Output Path Preview" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    BorderThickness="1" CornerRadius="6" Padding="10">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Live Output Path Preview" FontWeight="SemiBold" FontSize="12" />
                     <TextBlock Text="{x:Bind ViewModel.LivePhotoPreviewPath, Mode=OneWay}"
-                               FontFamily="Cascadia Code, Consolas" IsTextSelectionEnabled="True" />
+                               FontFamily="Cascadia Code, Consolas" FontSize="11" IsTextSelectionEnabled="True" />
                     <TextBlock Text="{x:Bind ViewModel.LiveVideoPreviewPath, Mode=OneWay}"
-                               FontFamily="Cascadia Code, Consolas" IsTextSelectionEnabled="True" />
+                               FontFamily="Cascadia Code, Consolas" FontSize="11" IsTextSelectionEnabled="True" />
                 </StackPanel>
             </Border>
 
-            <Grid ColumnSpacing="16" RowSpacing="12">
+            <Grid ColumnSpacing="12" RowSpacing="8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="185" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <ComboBox Header="Date Format (Preset or Custom)"
+                <ComboBox Header="Date Format"
                           IsEditable="True"
                           ItemsSource="{x:Bind ViewModel.DateFormatPresets}"
                           Text="{x:Bind ViewModel.SelectedDateFormat, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                           HorizontalAlignment="Stretch" />
 
                 <TextBox Grid.Column="1"
-                         Header="Folder Template ({date}, {card_name}, {card_id}, {media_type}, {session_index})"
+                         Header="Folder Template ({date}, {camera}, {card_name}, {media_type}, {card_id}, {session_index})"
                          Text="{x:Bind ViewModel.FolderTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
                 <ComboBox Grid.Row="1"
-                          Header="Media Filter Mode"
+                          Header="Media Filter"
                           ItemsSource="{x:Bind ViewModel.BackupModes}"
                           SelectedItem="{x:Bind ViewModel.SelectedBackupMode, Mode=TwoWay}"
                           HorizontalAlignment="Stretch" />
 
                 <ComboBox Grid.Row="1" Grid.Column="1"
-                          Header="Duplicate Handling Policy"
+                          Header="Duplicate Policy"
                           ItemsSource="{x:Bind ViewModel.DuplicatePolicies}"
                           SelectedItem="{x:Bind ViewModel.SelectedDuplicatePolicy, Mode=TwoWay}"
                           HorizontalAlignment="Stretch" />
+
+                <TextBox Grid.Row="2" Grid.ColumnSpan="2"
+                         Header="Duplicate Rename Pattern ({name}, {n}, {ext})"
+                         Text="{x:Bind ViewModel.DuplicateRenamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
 
-            <StackPanel Spacing="6">
-                <TextBox Header="Duplicate Rename Pattern ({name}, {n}, {ext})"
-                         Text="{x:Bind ViewModel.DuplicateRenamePattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                    <Run Text="Preview when renaming duplicate: " />
-                    <Run Text="{x:Bind ViewModel.LiveDuplicatePreviewName, Mode=OneWay}" FontWeight="SemiBold" />
-                </TextBlock>
-            </StackPanel>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2">
+                    <CheckBox Content="Prompt before backup (Toast)" IsChecked="{x:Bind ViewModel.PromptBeforeBackup, Mode=TwoWay}" />
+                    <CheckBox Content="Auto-create target folders" IsChecked="{x:Bind ViewModel.AutoCreateFolders, Mode=TwoWay}" />
+                    <CheckBox Content="SHA-256 checksum verification" IsChecked="{x:Bind ViewModel.VerifyChecksum, Mode=TwoWay}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="2">
+                    <CheckBox Content="Auto-eject card when done" IsChecked="{x:Bind ViewModel.AutoEjectCard, Mode=TwoWay}" />
+                    <CheckBox Content="Auto-format card (whitelist only)" IsChecked="{x:Bind ViewModel.AutoFormatCard, Mode=TwoWay}" />
+                </StackPanel>
+            </Grid>
 
-            <StackPanel Spacing="10">
-                <ToggleSwitch Header="Prompt Before Backup (Toast notification on card insert)"
-                              IsOn="{x:Bind ViewModel.PromptBeforeBackup, Mode=TwoWay}" />
-                <ToggleSwitch Header="Auto-Create Folders"
-                              IsOn="{x:Bind ViewModel.AutoCreateFolders, Mode=TwoWay}" />
-                <ToggleSwitch Header="SHA-256 Read-Back Verification (Required before Auto-Format)"
-                              IsOn="{x:Bind ViewModel.VerifyChecksum, Mode=TwoWay}" />
-                <ToggleSwitch Header="Auto-Eject Memory Card on Completion"
-                              IsOn="{x:Bind ViewModel.AutoEjectCard, Mode=TwoWay}" />
-                <ToggleSwitch Header="Auto-Format Memory Card (Requires per-card whitelist &amp; zero errors)"
-                              IsOn="{x:Bind ViewModel.AutoFormatCard, Mode=TwoWay}" />
-            </StackPanel>
-
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Button Content="Save Rule Preset"
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Content="Save Rules"
                         Style="{StaticResource AccentButtonStyle}"
                         Command="{x:Bind ViewModel.SaveRulesCommand}" />
                 <TextBlock Text="{x:Bind ViewModel.SaveFeedback, Mode=OneWay}"
-                           VerticalAlignment="Center"
+                           VerticalAlignment="Center" FontSize="12"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
         </StackPanel>

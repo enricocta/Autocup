@@ -2,6 +2,7 @@
 using Autocup.App.Views;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -22,7 +23,13 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            AppWindow.Resize(new SizeInt32(1180, 780));
+            AppWindow.Resize(new SizeInt32(780, 520));
+            if (AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.PreferredMinimumWidth = 680;
+                presenter.PreferredMinimumHeight = 460;
+            }
+
             var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
             if (File.Exists(iconPath))
                 TrayIcon.IconSource = new BitmapImage(new Uri(iconPath));

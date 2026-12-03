@@ -1,4 +1,4 @@
-namespace Autocup.Core.Models;
+﻿namespace Autocup.Core.Models;
 
 public enum BackupMode
 {
@@ -48,11 +48,14 @@ public sealed record RemovableDriveInfo(
     string UniqueCardId,
     long TotalBytes,
     long FreeBytes,
-    bool IsRemovableMedia)
+    bool IsRemovableMedia,
+    string CameraType = "UnknownCamera")
 {
     public double TotalGigabytes => TotalBytes / (1024d * 1024 * 1024);
     public double UsedGigabytes => (TotalBytes - FreeBytes) / (1024d * 1024 * 1024);
-    public string DisplayHeader => $"{VolumeLabel} ({DriveLetter.TrimEnd('\\')})";
+    public string DisplayHeader => string.IsNullOrWhiteSpace(CameraType) || CameraType == "UnknownCamera"
+        ? $"{VolumeLabel} ({DriveLetter.TrimEnd('\\')})"
+        : $"{VolumeLabel} ({DriveLetter.TrimEnd('\\')}) • {CameraType}";
 }
 
 public sealed class CardProfile
@@ -84,7 +87,7 @@ public sealed class IngestionRuleSet
     public bool IncludeSidecars { get; set; } = true;
 
     public string DateFormat { get; set; } = "mm-dd-yy";
-    public string FolderTemplate { get; set; } = @"{date}\{card_name}\{media_type}";
+    public string FolderTemplate { get; set; } = @"{date}\{camera}\{card_name}\{media_type}";
 
     public DuplicatePolicy DuplicateAction { get; set; } = DuplicatePolicy.Skip;
     public bool UseChecksumForDuplicateMatch { get; set; } = false;

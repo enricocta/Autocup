@@ -1,7 +1,8 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Management;
 using System.Runtime.InteropServices;
 using Autocup.Core.Models;
+using Autocup.Core.Services;
 
 namespace Autocup.Infrastructure.Hardware;
 
@@ -107,7 +108,8 @@ public sealed partial class WindowsDriveWatcher : IDisposable
                 UniqueCardId: uniqueCardId,
                 TotalBytes: drive.TotalSize,
                 FreeBytes: drive.AvailableFreeSpace,
-                IsRemovableMedia: true);
+                IsRemovableMedia: true,
+                CameraType: CameraDetector.DetectCameraType(root));
 
             return true;
         }
@@ -161,3 +163,4 @@ public sealed partial class WindowsDriveWatcher : IDisposable
         _removalWatcher.Dispose();
     }
 }
+

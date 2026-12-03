@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:media="using:Microsoft.UI.Xaml.Media"
     xmlns:tb="using:H.NotifyIcon"
-    Title="Autocup — Automated Media Ingestion">
+    Title="Autocup">
 
     <Window.SystemBackdrop>
         <media:MicaBackdrop Kind="BaseAlt" />
@@ -26,19 +26,19 @@
 
         <NavigationView
             x:Name="RootNav"
-            PaneDisplayMode="Left"
+            PaneDisplayMode="Top"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
             SelectionChanged="OnNavigationSelectionChanged">
 
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Dashboard &amp; Live Activity" Tag="Dashboard" Icon="Sync" />
-                <NavigationViewItem Content="Rules &amp; Folder Tree" Tag="Rules" Icon="Folder" />
-                <NavigationViewItem Content="Memory Cards" Tag="Cards" Icon="SaveLocal" />
-                <NavigationViewItem Content="History &amp; Logs" Tag="History" Icon="List" />
+                <NavigationViewItem Content="Dashboard" Tag="Dashboard" Icon="Sync" />
+                <NavigationViewItem Content="Rules" Tag="Rules" Icon="Folder" />
+                <NavigationViewItem Content="Cards" Tag="Cards" Icon="SaveLocal" />
+                <NavigationViewItem Content="History" Tag="History" Icon="List" />
             </NavigationView.MenuItems>
 
-            <Frame x:Name="ContentFrame" Padding="24,16" />
+            <Frame x:Name="ContentFrame" Padding="16,10" />
         </NavigationView>
     </Grid>
 </Window>
