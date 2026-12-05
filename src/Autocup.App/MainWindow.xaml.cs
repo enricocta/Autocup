@@ -17,6 +17,7 @@ namespace Autocup.App;
 public sealed partial class MainWindow : Window
 {
     public static MainWindow? Current { get; private set; }
+    public ElementTheme CurrentTheme => RootGrid.ActualTheme;
 
     private const uint IMAGE_ICON = 1;
     private const uint LR_LOADFROMFILE = 0x00000010;
@@ -254,3 +255,4 @@ public sealed partial class MainWindow : Window
         Application.Current.Exit();
     }
 }
+

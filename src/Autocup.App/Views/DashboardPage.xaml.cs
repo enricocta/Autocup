@@ -1,6 +1,5 @@
 ﻿using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Runtime.InteropServices;
 using Autocup.App.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -10,16 +9,6 @@ namespace Autocup.App.Views;
 
 public sealed partial class DashboardPage : Page
 {
-    private const uint MB_YESNO = 0x00000004;
-    private const uint MB_ICONQUESTION = 0x00000020;
-    private const uint MB_SYSTEMMODAL = 0x00001000;
-    private const uint MB_SETFOREGROUND = 0x00010000;
-    private const uint MB_TOPMOST = 0x00040000;
-    private const int IDYES = 6;
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern int MessageBoxW(IntPtr hWnd, string lpText, string lpCaption, uint uType);
-
     private static readonly MultiBackupManager BackupManager = new();
     private static readonly SemaphoreSlim DialogGate = new(1, 1);
 
@@ -31,7 +20,7 @@ public sealed partial class DashboardPage : Page
     {
         InitializeComponent();
 
-        BackupManager.ConfirmEjectDeviceAsync = PromptConfirmEjectGlobalAsync;
+        BackupManager.ConfirmEjectDeviceAsync = PromptConfirmEjectWinUI3Async;
         TransfersItemsControl.ItemsSource = BackupManager.ActiveJobs;
         BackupManager.ActiveJobs.CollectionChanged += OnJobsCollectionChanged;
         foreach (var job in BackupManager.ActiveJobs)
@@ -58,29 +47,28 @@ public sealed partial class DashboardPage : Page
         };
     }
 
-    /// <summary>
-    /// Displays an always-on-top system modal confirmation over any active window (even when Autocup is unfocused or in tray).
-    /// </summary>
-    private static async Task<bool> PromptConfirmEjectGlobalAsync(DetectedDeviceItem device)
+    private Task<bool> PromptConfirmEjectWinUI3Async(DetectedDeviceItem device)
     {
-        await DialogGate.WaitAsync();
-        try
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        DispatcherQueue.TryEnqueue(async () =>
         {
-            return await Task.Run(() =>
+            await DialogGate.WaitAsync();
+            try
             {
-                int response = MessageBoxW(
-                    IntPtr.Zero,
-                    $"Backup for \"{device.DisplayName}\" is complete.\n\nDo you want to safely eject this device now?",
-                    "Autocup — Safely Eject Device?",
-                    MB_YESNO | MB_ICONQUESTION | MB_SYSTEMMODAL | MB_SETFOREGROUND | MB_TOPMOST);
-
-                return response == IDYES;
-            });
-        }
-        finally
-        {
-            DialogGate.Release();
-        }
+                var prompt = new EjectPromptWindow(device.DisplayName);
+                bool confirmed = await prompt.ShowAndWaitAsync();
+                tcs.TrySetResult(confirmed);
+            }
+            catch
+            {
+                tcs.TrySetResult(false);
+            }
+            finally
+            {
+                DialogGate.Release();
+            }
+        });
+        return tcs.Task;
     }
 
     private void OnPageThemeChanged(FrameworkElement sender, object args) =>

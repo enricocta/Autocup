@@ -99,7 +99,10 @@ public sealed class BackupJobItem : INotifyPropertyChanged
     public bool IsActive => _state is BackupJobState.InProgress or BackupJobState.Paused;
     public bool IsPaused => _state == BackupJobState.Paused;
     public bool IsCancelledOrError => _state is BackupJobState.Cancelled or BackupJobState.Error;
+
     public string PauseButtonText => _state == BackupJobState.Paused ? "Resume" : "Pause";
+    public string PauseButtonGlyph => _state == BackupJobState.Paused ? "\uE768" : "\uE769";
+    public string CancelButtonGlyph => "\uE711";
 
     public Visibility EtaVisibility => IsActive ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ActiveControlsVisibility => IsActive ? Visibility.Visible : Visibility.Collapsed;
@@ -107,24 +110,18 @@ public sealed class BackupJobItem : INotifyPropertyChanged
 
     public Brush ProgressBrush => ResolveWinUI3Brush(_state);
 
-    // Solid colored button backgrounds & high-contrast foregrounds
-    public Brush PauseButtonBackground => _state == BackupJobState.Paused
-        ? new SolidColorBrush(Color.FromArgb(0xFF, 0x10, 0x7C, 0x10))  // WinUI 3 Success Green
-        : new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0xB9, 0x00)); // WinUI 3 Caution Yellow
-
+    // WinUI 3 semantic colors applied to icon + text only
     public Brush PauseButtonForeground => _state == BackupJobState.Paused
-        ? new SolidColorBrush(Colors.White)
-        : new SolidColorBrush(Color.FromArgb(0xFF, 0x1A, 0x1A, 0x1A));
+        ? ResolveBrushByKey("SystemFillColorSuccessBrush", Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F))
+        : ResolveBrushByKey("SystemFillColorCautionBrush", Color.FromArgb(0xFF, 0xFC, 0xE1, 0x00));
 
-    public Brush CancelButtonBackground => new SolidColorBrush(Color.FromArgb(0xFF, 0xC4, 0x2B, 0x1C)); // WinUI 3 Critical Red
-    public Brush CancelButtonForeground => new SolidColorBrush(Colors.White);
+    public Brush CancelButtonForeground =>
+        ResolveBrushByKey("SystemFillColorCriticalBrush", Color.FromArgb(0xFF, 0xFF, 0x99, 0xA4));
 
     public void RefreshThemeBrushes()
     {
         OnPropertyChanged(nameof(ProgressBrush));
-        OnPropertyChanged(nameof(PauseButtonBackground));
         OnPropertyChanged(nameof(PauseButtonForeground));
-        OnPropertyChanged(nameof(CancelButtonBackground));
         OnPropertyChanged(nameof(CancelButtonForeground));
     }
 
@@ -273,11 +270,11 @@ public sealed class BackupJobItem : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsPaused));
         OnPropertyChanged(nameof(IsCancelledOrError));
         OnPropertyChanged(nameof(PauseButtonText));
+        OnPropertyChanged(nameof(PauseButtonGlyph));
         OnPropertyChanged(nameof(EtaVisibility));
         OnPropertyChanged(nameof(ActiveControlsVisibility));
         OnPropertyChanged(nameof(RemoveVisibility));
         OnPropertyChanged(nameof(ProgressBrush));
-        OnPropertyChanged(nameof(PauseButtonBackground));
         OnPropertyChanged(nameof(PauseButtonForeground));
     }
 
@@ -310,9 +307,9 @@ public sealed class MultiBackupManager
         private long _lastWindowBytes;
         private double _lastWindowSec;
 
-        public (double DisplayMbps, string EtaText) Update(long copiedBytes, long totalBytes, double elapsedSec)
+        public (double DisplayMbps, string EtaText) Update(long activeCopiedBytes, long remainingBytes, double elapsedSec)
         {
-            if (elapsedSec < 0.35 || copiedBytes < 256 * 1024)
+            if (elapsedSec < 0.35 || activeCopiedBytes < 256 * 1024)
             {
                 return (0.0, "Estimating...");
             }
@@ -320,28 +317,27 @@ public sealed class MultiBackupManager
             double deltaSec = elapsedSec - _lastWindowSec;
             if (deltaSec >= 0.45)
             {
-                long deltaBytes = copiedBytes - _lastWindowBytes;
+                long deltaBytes = activeCopiedBytes - _lastWindowBytes;
                 double instantRate = deltaBytes / deltaSec;
                 _emaBytesPerSec = _emaBytesPerSec <= 0
-                    ? copiedBytes / elapsedSec
+                    ? activeCopiedBytes / elapsedSec
                     : (0.30 * instantRate) + (0.70 * _emaBytesPerSec);
 
-                _lastWindowBytes = copiedBytes;
+                _lastWindowBytes = activeCopiedBytes;
                 _lastWindowSec = elapsedSec;
             }
             else if (_emaBytesPerSec <= 0)
             {
-                _emaBytesPerSec = copiedBytes / elapsedSec;
+                _emaBytesPerSec = activeCopiedBytes / elapsedSec;
             }
 
             double displayMbps = _emaBytesPerSec / (1024.0 * 1024.0);
-            long remainingBytes = Math.Max(0, totalBytes - copiedBytes);
             if (_emaBytesPerSec <= 1024)
             {
                 return (displayMbps, "Estimating...");
             }
 
-            double etaSeconds = remainingBytes / _emaBytesPerSec;
+            double etaSeconds = Math.Max(0, remainingBytes) / _emaBytesPerSec;
             return (displayMbps, FormatEta(etaSeconds));
         }
 
@@ -386,7 +382,7 @@ public sealed class MultiBackupManager
         {
             DeviceId = device.Id,
             DeviceTitle = device.DisplayName,
-            StatusText = "Scanning storage size...",
+            StatusText = "Scanning files...",
             EstimatedTimeText = "Scanning...",
             MetricsText = "0 / 0 files • 0.0 MB/s"
         };
@@ -455,31 +451,40 @@ public sealed class MultiBackupManager
     }
 
     /// <summary>
-    /// Guarantees lowercase 'mm' (minutes) in folder date formats is always normalized to uppercase 'MM' (months).
+    /// Triple-guards folder date tokens so lowercase 'mm' (minutes) or uppercase 'YYYY'/'DD' are always valid calendar date tokens.
     /// </summary>
     public static string NormalizeDateFormat(string? rawFormat)
     {
         if (string.IsNullOrWhiteSpace(rawFormat))
             return "yyyy-MM-dd";
 
-        string trimmed = rawFormat.Trim();
+        string normalized = rawFormat.Trim();
+        normalized = Regex.Replace(normalized, @"(?<![A-Za-z])mm(?![A-Za-z])", "MM");
+        normalized = normalized.Replace("YYYY", "yyyy", StringComparison.Ordinal)
+                               .Replace("YY", "yy", StringComparison.Ordinal);
+        normalized = Regex.Replace(normalized, @"(?<![A-Za-z])DD(?![A-Za-z])", "dd");
+        normalized = Regex.Replace(normalized, @"(?<![A-Za-z])D(?![A-Za-z])", "d");
 
-        // Replace lowercase 'mm' when used alongside year/day tokens (d, dd, yy, yyyy)
-        if (Regex.IsMatch(trimmed, @"(?<![A-Za-z])mm(?![A-Za-z])"))
-        {
-            trimmed = Regex.Replace(trimmed, @"(?<![A-Za-z])mm(?![A-Za-z])", "MM");
-        }
-
-        // Validate that DateTime.ToString succeeds cleanly
         try
         {
-            _ = DateTime.Now.ToString(trimmed);
-            return trimmed;
+            _ = DateTime.Now.ToString(normalized);
+            return normalized;
         }
         catch
         {
             return "yyyy-MM-dd";
         }
+    }
+
+    private static DateTime ResolveCaptureDate(FileInfo file)
+    {
+        if (file.LastWriteTime.Year >= 2000 && file.LastWriteTime.Year <= 2035)
+            return file.LastWriteTime;
+
+        if (file.CreationTime.Year >= 2000 && file.CreationTime.Year <= 2035)
+            return file.CreationTime;
+
+        return DateTime.Now;
     }
 
     private static T ReadRule<T>(object rules, T fallback, params string[] propertyNames)
@@ -532,7 +537,6 @@ public sealed class MultiBackupManager
                 throw new InvalidOperationException("Destination folder cannot be inside the source device.");
             }
 
-            // 1. Scan all matching media files and calculate total byte size first
             var files = EnumerateMediaFiles(sourceRoot, mode);
             int totalFiles = files.Count;
             long totalBytes = files.Sum(f => f.Length);
@@ -549,10 +553,12 @@ public sealed class MultiBackupManager
                 return;
             }
 
-            long copiedBytes = 0;
+            long processedBytes = 0;
+            long activeCopiedBytes = 0;
             int processedFiles = 0;
             int copiedCount = 0;
             int skippedCount = 0;
+            long lastUiTickMs = 0;
             var estimator = new SpeedEstimator();
             var sw = Stopwatch.StartNew();
 
@@ -562,7 +568,7 @@ public sealed class MultiBackupManager
                 await WaitWithStopwatchAsync(job, sw, ct);
 
                 string mediaFolder = PhotoExtensions.Contains(file.Extension) ? "Photos" : "Videos";
-                DateTime captureTime = file.LastWriteTime.Year >= 2000 ? file.LastWriteTime : DateTime.Now;
+                DateTime captureTime = ResolveCaptureDate(file);
                 string dateStamp = captureTime.ToString(dateFormat);
 
                 string relDir = folderTemplate
@@ -580,18 +586,45 @@ public sealed class MultiBackupManager
                 {
                     var existingInfo = new FileInfo(targetPath);
                     bool exactSizeMatch = existingInfo.Length == file.Length;
-                    bool exactContentMatch = exactSizeMatch && (!verifyChecksum || await VerifySha256Async(file.FullName, targetPath, ct));
+                    // Fast metadata match (2s FAT32/exFAT resolution) avoids re-reading multi-GB SD cards on re-backup
+                    bool timestampMatch = Math.Abs((existingInfo.LastWriteTimeUtc - file.LastWriteTimeUtc).TotalSeconds) <= 2.0;
 
-                    if (dupPolicy == DuplicatePolicy.Skip && exactContentMatch)
+                    bool alreadyBackedUp = false;
+                    if (dupPolicy == DuplicatePolicy.Skip && exactSizeMatch)
+                    {
+                        if (timestampMatch)
+                        {
+                            alreadyBackedUp = true;
+                        }
+                        else if (verifyChecksum)
+                        {
+                            dispatcher.TryEnqueue(() => job.StatusText = $"Checking existing {file.Name}...");
+                            alreadyBackedUp = await VerifySha256Async(file.FullName, targetPath, ct);
+                        }
+                    }
+
+                    if (alreadyBackedUp)
                     {
                         processedFiles++;
                         skippedCount++;
-                        copiedBytes += file.Length;
-                        UpdateProgress(dispatcher, job, estimator, processedFiles, totalFiles, copiedBytes, totalBytes, sw.Elapsed.TotalSeconds, $"Skipped {file.Name}");
+                        processedBytes += file.Length;
+                        UpdateProgressThrottled(
+                            dispatcher,
+                            job,
+                            estimator,
+                            processedFiles,
+                            totalFiles,
+                            processedBytes,
+                            activeCopiedBytes,
+                            totalBytes,
+                            sw.Elapsed.TotalSeconds,
+                            $"Skipped {file.Name} (already backed up)",
+                            ref lastUiTickMs,
+                            force: processedFiles == totalFiles);
                         continue;
                     }
 
-                    // Never overwrite or skip a different-sized/different-hash file: auto-increment suffix
+                    // Different content or Rename policy: auto-increment suffix so nothing is overwritten
                     string baseName = Path.GetFileNameWithoutExtension(file.Name);
                     int counter = 1;
                     while (File.Exists(targetPath))
@@ -601,9 +634,20 @@ public sealed class MultiBackupManager
                     }
                 }
 
-                UpdateProgress(dispatcher, job, estimator, processedFiles, totalFiles, copiedBytes, totalBytes, sw.Elapsed.TotalSeconds, $"Copying {file.Name}");
+                UpdateProgressThrottled(
+                    dispatcher,
+                    job,
+                    estimator,
+                    processedFiles,
+                    totalFiles,
+                    processedBytes,
+                    activeCopiedBytes,
+                    totalBytes,
+                    sw.Elapsed.TotalSeconds,
+                    $"Copying {file.Name}",
+                    ref lastUiTickMs,
+                    force: true);
 
-                // Atomic write via .autocup.tmp staging + flush + size/SHA-256 verification before rename
                 await CopyFileAtomicallyAsync(
                     file,
                     targetPath,
@@ -613,28 +657,68 @@ public sealed class MultiBackupManager
                     ct,
                     delta =>
                     {
-                        copiedBytes += delta;
-                        UpdateProgress(dispatcher, job, estimator, processedFiles, totalFiles, copiedBytes, totalBytes, sw.Elapsed.TotalSeconds, $"Copying {file.Name}");
+                        processedBytes += delta;
+                        activeCopiedBytes += delta;
+                        UpdateProgressThrottled(
+                            dispatcher,
+                            job,
+                            estimator,
+                            processedFiles,
+                            totalFiles,
+                            processedBytes,
+                            activeCopiedBytes,
+                            totalBytes,
+                            sw.Elapsed.TotalSeconds,
+                            $"Copying {file.Name}",
+                            ref lastUiTickMs,
+                            force: false);
                     },
                     () => dispatcher.TryEnqueue(() => job.StatusText = $"Verifying {file.Name}..."));
 
                 job.RecordCopiedFile(targetPath);
                 processedFiles++;
                 copiedCount++;
-                UpdateProgress(dispatcher, job, estimator, processedFiles, totalFiles, copiedBytes, totalBytes, sw.Elapsed.TotalSeconds, file.Name);
+                UpdateProgressThrottled(
+                    dispatcher,
+                    job,
+                    estimator,
+                    processedFiles,
+                    totalFiles,
+                    processedBytes,
+                    activeCopiedBytes,
+                    totalBytes,
+                    sw.Elapsed.TotalSeconds,
+                    file.Name,
+                    ref lastUiTickMs,
+                    force: processedFiles == totalFiles);
             }
 
-            double finalMbps = sw.Elapsed.TotalSeconds > 0.1
-                ? (copiedBytes / (1024.0 * 1024.0)) / sw.Elapsed.TotalSeconds
+            double finalMbps = sw.Elapsed.TotalSeconds > 0.1 && activeCopiedBytes > 0
+                ? (activeCopiedBytes / (1024.0 * 1024.0)) / sw.Elapsed.TotalSeconds
                 : 0;
-            string doneSummary = skippedCount > 0
-                ? $"Completed • {copiedCount} copied, {skippedCount} skipped"
-                : $"Completed • {copiedCount} files";
+
+            string doneSummary;
+            string doneMetrics;
+            if (copiedCount == 0 && skippedCount > 0)
+            {
+                doneSummary = $"Up to date • {skippedCount} existing files skipped";
+                doneMetrics = $"{totalFiles} / {totalFiles} files • Instant skip";
+            }
+            else if (skippedCount > 0)
+            {
+                doneSummary = $"Completed • {copiedCount} copied, {skippedCount} skipped";
+                doneMetrics = $"{totalFiles} / {totalFiles} files • {finalMbps:F1} MB/s";
+            }
+            else
+            {
+                doneSummary = $"Completed • {copiedCount} files";
+                doneMetrics = $"{totalFiles} / {totalFiles} files • {finalMbps:F1} MB/s";
+            }
 
             dispatcher.TryEnqueue(() =>
             {
                 job.StatusText = doneSummary;
-                job.MetricsText = $"{totalFiles} / {totalFiles} files • {finalMbps:F1} MB/s";
+                job.MetricsText = doneMetrics;
                 job.CurrentFileText = $"Saved to {destRoot}";
                 job.ProgressPercentage = 100;
                 job.State = BackupJobState.Completed;
@@ -647,7 +731,6 @@ public sealed class MultiBackupManager
                 catch { }
             });
 
-            // Always-on-top eject confirmation popup over any active application
             if (device.IsRemovableDrive && ConfirmEjectDeviceAsync is not null)
             {
                 bool shouldEject = await ConfirmEjectDeviceAsync(device);
@@ -718,14 +801,12 @@ public sealed class MultiBackupManager
 
             await WaitWithStopwatchAsync(job, sw, ct);
 
-            // Mandatory byte-length integrity check
             var tempInfo = new FileInfo(tempPath);
             if (!tempInfo.Exists || tempInfo.Length != sourceFile.Length)
             {
                 throw new IOException($"Incomplete copy detected for {sourceFile.Name} ({tempInfo.Length} / {sourceFile.Length} bytes).");
             }
 
-            // Optional SHA-256 read-back verification
             if (verifyChecksum && srcSha is not null && dstSha is not null)
             {
                 onVerifying();
@@ -738,10 +819,8 @@ public sealed class MultiBackupManager
                 }
             }
 
-            // Atomic commit to final destination filename
             File.Move(tempPath, finalDestPath, overwrite: false);
 
-            // Preserve original camera capture timestamp
             try
             {
                 File.SetLastWriteTimeUtc(finalDestPath, sourceFile.LastWriteTimeUtc);
@@ -976,25 +1055,37 @@ public sealed class MultiBackupManager
         return h1.SequenceEqual(h2);
     }
 
-    private static void UpdateProgress(
+    private static void UpdateProgressThrottled(
         DispatcherQueue dispatcher,
         BackupJobItem job,
         SpeedEstimator estimator,
         int processedFiles,
         int totalFiles,
-        long copiedBytes,
+        long processedBytes,
+        long activeCopiedBytes,
         long totalBytes,
         double elapsedSec,
-        string statusText)
+        string statusText,
+        ref long lastUiTickMs,
+        bool force)
     {
         if (job.IsPaused)
             return;
 
+        long nowMs = Environment.TickCount64;
+        if (!force && (nowMs - lastUiTickMs) < 60)
+            return;
+        lastUiTickMs = nowMs;
+
         double pct = totalBytes > 0
-            ? Math.Min(99.9, (copiedBytes * 100.0) / totalBytes)
+            ? Math.Min(99.9, (processedBytes * 100.0) / totalBytes)
             : (processedFiles * 100.0) / Math.Max(1, totalFiles);
 
-        var (mbps, etaText) = estimator.Update(copiedBytes, totalBytes, elapsedSec);
+        long remainingBytes = Math.Max(0, totalBytes - processedBytes);
+        var (mbps, etaText) = estimator.Update(activeCopiedBytes, remainingBytes, elapsedSec);
+        string metrics = activeCopiedBytes > 0
+            ? $"{processedFiles} / {totalFiles} files • {mbps:F1} MB/s"
+            : $"{processedFiles} / {totalFiles} files • Checking...";
 
         dispatcher.TryEnqueue(() =>
         {
@@ -1003,7 +1094,7 @@ public sealed class MultiBackupManager
 
             job.StatusText = statusText;
             job.EstimatedTimeText = etaText;
-            job.MetricsText = $"{processedFiles} / {totalFiles} files • {mbps:F1} MB/s";
+            job.MetricsText = metrics;
             job.ProgressPercentage = pct;
         });
     }
@@ -1015,8 +1106,55 @@ public sealed class MultiBackupManager
         return string.IsNullOrWhiteSpace(input) ? "Unknown" : input.Trim();
     }
 
+    private const uint GENERIC_READ = 0x80000000;
+    private const uint GENERIC_WRITE = 0x40000000;
+    private const uint FILE_SHARE_READ = 0x00000001;
+    private const uint FILE_SHARE_WRITE = 0x00000002;
+    private const uint OPEN_EXISTING = 3;
+
+    private const uint IOCTL_STORAGE_GET_DEVICE_NUMBER = 0x002D1080;
+    private const uint IOCTL_STORAGE_EJECT_MEDIA = 0x002D4808;
+    private const uint FSCTL_LOCK_VOLUME = 0x00090018;
+    private const uint FSCTL_DISMOUNT_VOLUME = 0x00090020;
+
+    private const uint DIGCF_PRESENT = 0x00000002;
+    private const uint DIGCF_DEVICEINTERFACE = 0x00000010;
+    private const uint DN_REMOVABLE = 0x00004000;
+    private const uint CR_SUCCESS = 0;
+
+    private static readonly Guid GUID_DEVINTERFACE_DISK = new("53F56307-B6BF-11D0-94F2-00A0C91EFB8B");
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct STORAGE_DEVICE_NUMBER
+    {
+        public uint DeviceType;
+        public uint DeviceNumber;
+        public uint PartitionNumber;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_DEVINFO_DATA
+    {
+        public uint cbSize;
+        public Guid ClassGuid;
+        public uint DevInst;
+        public IntPtr Reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_DEVICE_INTERFACE_DATA
+    {
+        public uint cbSize;
+        public Guid InterfaceClassGuid;
+        public uint Flags;
+        public IntPtr Reserved;
+    }
+
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     private static extern IntPtr CreateFileW(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(IntPtr hDevice, uint dwIoControlCode, IntPtr lpInBuffer, uint nInBufferSize, ref STORAGE_DEVICE_NUMBER lpOutBuffer, uint nOutBufferSize, out uint lpBytesReturned, IntPtr lpOverlapped);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool DeviceIoControl(IntPtr hDevice, uint dwIoControlCode, IntPtr lpInBuffer, uint nInBufferSize, IntPtr lpOutBuffer, uint nOutBufferSize, out uint lpBytesReturned, IntPtr lpOverlapped);
@@ -1024,20 +1162,242 @@ public sealed class MultiBackupManager
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr hObject);
 
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr SetupDiGetClassDevsW(ref Guid classGuid, IntPtr enumerator, IntPtr hwndParent, uint flags);
+
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiEnumDeviceInterfaces(IntPtr deviceInfoSet, IntPtr deviceInfoData, ref Guid interfaceClassGuid, uint memberIndex, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData);
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetupDiGetDeviceInterfaceDetailW(IntPtr deviceInfoSet, ref SP_DEVICE_INTERFACE_DATA deviceInterfaceData, IntPtr deviceInterfaceDetailData, uint deviceInterfaceDetailDataSize, out uint requiredSize, ref SP_DEVINFO_DATA deviceInfoData);
+
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
+
+    [DllImport("cfgmgr32.dll")]
+    private static extern uint CM_Get_Parent(out uint pdnDevInst, uint dnDevInst, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll")]
+    private static extern uint CM_Get_DevNode_Status(out uint pulStatus, out uint pulProblemNumber, uint dnDevInst, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint CM_Request_Device_EjectW(uint dnDevInst, out int pVetoType, string? pszVetoName, uint ulNameLength, uint ulFlags);
+
+    /// <summary>
+    /// Ejects removable storage through Windows Explorer's native Shell "Eject" verb first,
+    /// falling back to PnP CM_Request_Device_EjectW with a null veto buffer so Windows displays
+    /// its native "Safe To Remove Hardware" system notification.
+    /// </summary>
     public static bool TryEjectDrive(string rootPath)
     {
         try
         {
             string letter = rootPath.TrimEnd('\\');
-            IntPtr handle = CreateFileW($@"\\.\{letter}", 0x80000000 | 0x40000000, 0x1 | 0x2, IntPtr.Zero, 3, 0, IntPtr.Zero);
-            if (handle != new IntPtr(-1) && handle != IntPtr.Zero)
+            string driveRoot = $"{letter}\\";
+
+            if (TryEjectViaShellVerb(driveRoot))
+                return true;
+
+            if (TryEjectViaWindowsPnP(letter))
+                return true;
+
+            return TryEjectVolumeFallback(letter);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool TryEjectViaShellVerb(string driveRoot)
+    {
+        bool verbInvoked = false;
+        var staThread = new Thread(() =>
+        {
+            dynamic? shell = null;
+            try
             {
-                bool ok = DeviceIoControl(handle, 0x2D4808, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero);
-                CloseHandle(handle);
-                return ok;
+                var shellType = Type.GetTypeFromProgID("Shell.Application");
+                if (shellType is null)
+                    return;
+
+                shell = Activator.CreateInstance(shellType);
+                if (shell is null)
+                    return;
+
+                dynamic? computer = shell.NameSpace(17); // ssfDRIVES (This PC)
+                dynamic? driveItem = computer?.ParseName(driveRoot);
+                if (driveItem is null)
+                    return;
+
+                driveItem.InvokeVerb("Eject");
+                verbInvoked = true;
+            }
+            catch { }
+            finally
+            {
+                if (shell is not null)
+                {
+                    try { Marshal.FinalReleaseComObject(shell); } catch { }
+                }
+            }
+        });
+
+        staThread.SetApartmentState(ApartmentState.STA);
+        staThread.IsBackground = true;
+        staThread.Start();
+        staThread.Join(3000);
+
+        if (!verbInvoked)
+            return false;
+
+        // Wait up to 2.5s for Windows Shell to complete dismount & fire its native toast
+        for (int i = 0; i < 10; i++)
+        {
+            Thread.Sleep(250);
+            try
+            {
+                if (!new DriveInfo(driveRoot).IsReady)
+                    return true;
+            }
+            catch
+            {
+                return true;
             }
         }
-        catch { }
+
         return false;
     }
+
+    private static bool TryGetStorageDeviceNumber(string devicePath, out STORAGE_DEVICE_NUMBER devNum)
+    {
+        devNum = default;
+        IntPtr handle = CreateFileW(devicePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (handle == new IntPtr(-1) || handle == IntPtr.Zero)
+            return false;
+
+        try
+        {
+            return DeviceIoControl(
+                handle,
+                IOCTL_STORAGE_GET_DEVICE_NUMBER,
+                IntPtr.Zero,
+                0,
+                ref devNum,
+                (uint)Marshal.SizeOf<STORAGE_DEVICE_NUMBER>(),
+                out _,
+                IntPtr.Zero);
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    private static bool TryEjectViaWindowsPnP(string volumeLetter)
+    {
+        if (!TryGetStorageDeviceNumber($@"\\.\{volumeLetter}", out var targetNum))
+            return false;
+
+        Guid diskGuid = GUID_DEVINTERFACE_DISK;
+        IntPtr hDevInfo = SetupDiGetClassDevsW(ref diskGuid, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+        if (hDevInfo == new IntPtr(-1) || hDevInfo == IntPtr.Zero)
+            return false;
+
+        try
+        {
+            uint index = 0;
+            var ifaceData = new SP_DEVICE_INTERFACE_DATA
+            {
+                cbSize = (uint)Marshal.SizeOf<SP_DEVICE_INTERFACE_DATA>()
+            };
+
+            while (SetupDiEnumDeviceInterfaces(hDevInfo, IntPtr.Zero, ref diskGuid, index, ref ifaceData))
+            {
+                index++;
+                var devInfoData = new SP_DEVINFO_DATA
+                {
+                    cbSize = (uint)Marshal.SizeOf<SP_DEVINFO_DATA>()
+                };
+
+                SetupDiGetDeviceInterfaceDetailW(hDevInfo, ref ifaceData, IntPtr.Zero, 0, out uint reqSize, ref devInfoData);
+                if (reqSize == 0)
+                    continue;
+
+                IntPtr detailBuf = Marshal.AllocHGlobal((int)reqSize);
+                try
+                {
+                    Marshal.WriteInt32(detailBuf, IntPtr.Size == 8 ? 8 : 6);
+                    if (!SetupDiGetDeviceInterfaceDetailW(hDevInfo, ref ifaceData, detailBuf, reqSize, out _, ref devInfoData))
+                        continue;
+
+                    string? diskPath = Marshal.PtrToStringUni(IntPtr.Add(detailBuf, 4));
+                    if (string.IsNullOrEmpty(diskPath))
+                        continue;
+
+                    if (!TryGetStorageDeviceNumber(diskPath, out var diskNum))
+                        continue;
+
+                    if (diskNum.DeviceType == targetNum.DeviceType && diskNum.DeviceNumber == targetNum.DeviceNumber)
+                    {
+                        uint ejectTarget = ResolveHighestRemovableDevInst(devInfoData.DevInst);
+                        // Passing null for pszVetoName tells Windows PnP Manager to show its native safe-removal toast
+                        uint cr = CM_Request_Device_EjectW(ejectTarget, out _, null, 0, 0);
+                        return cr == CR_SUCCESS;
+                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(detailBuf);
+                }
+            }
+        }
+        finally
+        {
+            SetupDiDestroyDeviceInfoList(hDevInfo);
+        }
+
+        return false;
+    }
+
+    private static uint ResolveHighestRemovableDevInst(uint diskDevInst)
+    {
+        uint current = diskDevInst;
+        uint bestRemovable = diskDevInst;
+
+        for (int depth = 0; depth < 6; depth++)
+        {
+            if (CM_Get_DevNode_Status(out uint status, out _, current, 0) == CR_SUCCESS &&
+                (status & DN_REMOVABLE) != 0)
+            {
+                bestRemovable = current;
+            }
+
+            if (CM_Get_Parent(out uint parent, current, 0) != CR_SUCCESS || parent == 0 || parent == current)
+                break;
+
+            current = parent;
+        }
+
+        return bestRemovable;
+    }
+    private static bool TryEjectVolumeFallback(string volumeLetter)
+    {
+        IntPtr handle = CreateFileW($@"\\.\{volumeLetter}", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (handle == new IntPtr(-1) || handle == IntPtr.Zero)
+            return false;
+
+        try
+        {
+            DeviceIoControl(handle, FSCTL_LOCK_VOLUME, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero);
+            DeviceIoControl(handle, FSCTL_DISMOUNT_VOLUME, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero);
+            return DeviceIoControl(handle, IOCTL_STORAGE_EJECT_MEDIA, IntPtr.Zero, 0, IntPtr.Zero, 0, out _, IntPtr.Zero);
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
 }
+
+

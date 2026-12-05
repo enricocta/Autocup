@@ -5,48 +5,6 @@
     xmlns:svc="using:Autocup.App.Services"
     ActualThemeChanged="OnPageThemeChanged">
 
-    <Page.Resources>
-        <Style x:Key="SolidActionButtonStyle" TargetType="Button">
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="10,4" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="RootBorder"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="{TemplateBinding CornerRadius}"
-                                Padding="{TemplateBinding Padding}">
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal" />
-                                    <VisualState x:Name="PointerOver">
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Opacity" To="0.88" Duration="0" />
-                                        </Storyboard>
-                                    </VisualState>
-                                    <VisualState x:Name="Pressed">
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Opacity" To="0.75" Duration="0" />
-                                        </Storyboard>
-                                    </VisualState>
-                                    <VisualState x:Name="Disabled">
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0" />
-                                        </Storyboard>
-                                    </VisualState>
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Page.Resources>
-
     <Grid RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -211,22 +169,39 @@
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                            <Button Content="{x:Bind PauseButtonText, Mode=OneWay}"
-                                                    Style="{StaticResource SolidActionButtonStyle}"
-                                                    Background="{x:Bind PauseButtonBackground, Mode=OneWay}"
-                                                    Foreground="{x:Bind PauseButtonForeground, Mode=OneWay}"
+                                            <!-- Neutral WinUI 3 button surface; icon + text colored -->
+                                            <Button Padding="10,4"
                                                     Visibility="{x:Bind ActiveControlsVisibility, Mode=OneWay}"
                                                     Tag="{x:Bind}"
-                                                    Click="OnPauseJobClick" />
-                                            <Button Content="Cancel"
-                                                    Style="{StaticResource SolidActionButtonStyle}"
-                                                    Background="{x:Bind CancelButtonBackground, Mode=OneWay}"
-                                                    Foreground="{x:Bind CancelButtonForeground, Mode=OneWay}"
+                                                    Click="OnPauseJobClick">
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <FontIcon Glyph="{x:Bind PauseButtonGlyph, Mode=OneWay}"
+                                                              FontSize="12"
+                                                              Foreground="{x:Bind PauseButtonForeground, Mode=OneWay}" />
+                                                    <TextBlock Text="{x:Bind PauseButtonText, Mode=OneWay}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{x:Bind PauseButtonForeground, Mode=OneWay}" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button Padding="10,4"
                                                     Visibility="{x:Bind ActiveControlsVisibility, Mode=OneWay}"
                                                     Tag="{x:Bind}"
-                                                    Click="OnCancelJobClick" />
+                                                    Click="OnCancelJobClick">
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                    <FontIcon Glyph="{x:Bind CancelButtonGlyph}"
+                                                              FontSize="12"
+                                                              Foreground="{x:Bind CancelButtonForeground, Mode=OneWay}" />
+                                                    <TextBlock Text="Cancel"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{x:Bind CancelButtonForeground, Mode=OneWay}" />
+                                                </StackPanel>
+                                            </Button>
+
                                             <Button Content="Remove"
-                                                    Padding="10,3"
+                                                    Padding="10,4"
                                                     FontSize="12"
                                                     Visibility="{x:Bind RemoveVisibility, Mode=OneWay}"
                                                     Tag="{x:Bind}"
