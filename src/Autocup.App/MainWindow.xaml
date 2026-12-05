@@ -13,6 +13,7 @@
     <Grid>
         <tb:TaskbarIcon
             x:Name="TrayIcon"
+            IconSource="ms-appx:///Assets/Autocup.ico"
             ToolTipText="Autocup — Watching for memory cards"
             LeftClickCommand="{x:Bind ShowWindowCommand}">
             <tb:TaskbarIcon.ContextFlyout>
@@ -42,5 +43,3 @@
         </NavigationView>
     </Grid>
 </Window>
-
-

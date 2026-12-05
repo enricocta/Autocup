@@ -3,44 +3,36 @@ using Autocup.App.Services;
 using Autocup.App.Views;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
+using WinRT.Interop;
 
 namespace Autocup.App;
 
 public sealed partial class MainWindow : Window
 {
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr GetModuleHandleW(string? lpModuleName);
+    private const uint IMAGE_ICON = 1;
+    private const uint LR_LOADFROMFILE = 0x00000010;
+    private const uint WM_SETICON = 0x0080;
+    private const int GCLP_HICON = -14;
+    private const int GCLP_HICONSM = -34;
+    private static readonly IntPtr ICON_SMALL = IntPtr.Zero;
+    private static readonly IntPtr ICON_BIG = new(1);
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", EntryPoint = "SetClassLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetClassLongPtrW(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
     private bool _isExplicitExit;
 
     public IRelayCommand ShowWindowCommand { get; }
-
-    static MainWindow()
-    {
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-        {
-            try
-            {
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Autocup");
-                Directory.CreateDirectory(dir);
-                File.WriteAllText(
-                    Path.Combine(dir, "crash.log"),
-                    e.ExceptionObject?.ToString() ?? "Unknown startup error");
-            }
-            catch { }
-        };
-    }
 
     public MainWindow()
     {
@@ -54,36 +46,36 @@ public sealed partial class MainWindow : Window
             presenter.PreferredMinimumHeight = 460;
         }
 
-        ApplyWindowAndTrayIcons();
+        ApplyWindowAndTaskbarIcons();
 
         Closed += OnWindowClosed;
         RootNav.SelectedItem = RootNav.MenuItems[0];
     }
 
-    private void ApplyWindowAndTrayIcons()
+    private void ApplyWindowAndTaskbarIcons()
     {
         try
         {
             var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Autocup.ico");
-            if (File.Exists(icoPath))
-            {
-                AppWindow.SetIcon(icoPath);
-            }
-            else
-            {
-                var hIcon = LoadIconW(GetModuleHandleW(null), new IntPtr(32512));
-                if (hIcon != IntPtr.Zero)
-                    AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(hIcon));
-            }
-        }
-        catch { }
+            if (!File.Exists(icoPath))
+                return;
 
-        try
-        {
-            var trayPngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
-            if (File.Exists(trayPngPath))
+            AppWindow.SetIcon(icoPath);
+
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var hSmall = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
+            var hBig = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
+
+            if (hSmall != IntPtr.Zero)
             {
-                TrayIcon.IconSource = new BitmapImage(new Uri(trayPngPath));
+                SendMessage(hwnd, WM_SETICON, ICON_SMALL, hSmall);
+                SetClassLongPtrW(hwnd, GCLP_HICONSM, hSmall);
+            }
+
+            if (hBig != IntPtr.Zero)
+            {
+                SendMessage(hwnd, WM_SETICON, ICON_BIG, hBig);
+                SetClassLongPtrW(hwnd, GCLP_HICON, hBig);
             }
         }
         catch { }
