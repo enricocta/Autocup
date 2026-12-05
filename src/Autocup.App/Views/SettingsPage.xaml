@@ -13,8 +13,14 @@
                   IsChecked="{x:Bind ViewModel.MinimizeToTrayOnClose, Mode=TwoWay}" />
         <CheckBox Content="Launch Autocup on Windows startup"
                   IsChecked="{x:Bind ViewModel.LaunchOnStartup, Mode=TwoWay}" />
-        <Button Content="Save Settings"
-                Style="{StaticResource AccentButtonStyle}"
-                Command="{x:Bind ViewModel.SaveSettingsCommand}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Content="Save Settings"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Command="{x:Bind ViewModel.SaveSettingsCommand}" />
+            <TextBlock Text="Autocup v1.0.1"
+                       VerticalAlignment="Center" FontSize="12"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
     </StackPanel>
 </Page>
+

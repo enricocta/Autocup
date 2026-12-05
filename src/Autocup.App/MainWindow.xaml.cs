@@ -30,9 +30,12 @@ public sealed partial class MainWindow : Window
                 presenter.PreferredMinimumHeight = 460;
             }
 
-            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
-            if (File.Exists(iconPath))
-                TrayIcon.IconSource = new BitmapImage(new Uri(iconPath));
+            var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Autocup.ico");
+            if (File.Exists(icoPath))
+            {
+                AppWindow.SetIcon(icoPath);
+                TrayIcon.IconSource = new BitmapImage(new Uri(icoPath));
+            }
         }
         catch { }
 
