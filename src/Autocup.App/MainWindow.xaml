@@ -2,18 +2,21 @@
     x:Class="Autocup.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:media="using:Microsoft.UI.Xaml.Media"
     xmlns:tb="using:H.NotifyIcon"
     Title="Autocup">
 
-    <Window.SystemBackdrop>
-        <media:MicaBackdrop Kind="BaseAlt" />
-    </Window.SystemBackdrop>
+    <Grid x:Name="RootGrid"
+          Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+          Loaded="OnThemeChanged"
+          ActualThemeChanged="OnThemeChanged">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-    <Grid x:Name="RootGrid" Loaded="OnThemeChanged" ActualThemeChanged="OnThemeChanged">
         <tb:TaskbarIcon
             x:Name="TrayIcon"
-            ToolTipText="Autocup — Ready for memory cards"
+            ToolTipText="Autocup — Ready for devices"
             LeftClickCommand="{x:Bind ShowWindowCommand}">
             <tb:TaskbarIcon.ContextFlyout>
                 <MenuFlyout>
@@ -24,8 +27,23 @@
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
+        <!-- Seamless Title Bar Strip matching NavigationView surface -->
+        <Grid x:Name="AppTitleBar"
+              Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+              Padding="14,0,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Image x:Name="TitleBarIcon" Width="16" Height="16" />
+                <TextBlock Text="Autocup"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            </StackPanel>
+        </Grid>
+
         <NavigationView
             x:Name="RootNav"
+            Grid.Row="1"
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
             PaneDisplayMode="Top"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
