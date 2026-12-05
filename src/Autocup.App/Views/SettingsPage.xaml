@@ -4,28 +4,34 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <StackPanel Spacing="10" MaxWidth="560" HorizontalAlignment="Left">
-        <TextBlock Text="Application Settings" Style="{StaticResource BodyStrongTextBlockStyle}" />
-        <TextBox Header="Default Backup Root Folder"
-                 Text="{x:Bind ViewModel.DefaultDestinationRoot, Mode=TwoWay}" />
-        <CheckBox Content="Enable SHA-256 checksum verification by default"
+        <TextBlock Text="App Settings" Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox Header="Default Backup Folder"
+                     Text="{x:Bind ViewModel.DefaultDestinationRoot, Mode=TwoWay}" />
+            <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Click="OnBrowseFolderClick" />
+        </Grid>
+
+        <CheckBox Content="Verify copied files match originals"
                   IsChecked="{x:Bind ViewModel.VerifyChecksum, Mode=TwoWay}" />
-        <CheckBox Content="Minimize to System Tray when closing window"
+        <CheckBox Content="Keep running in system tray when closed"
                   IsChecked="{x:Bind ViewModel.MinimizeToTrayOnClose, Mode=TwoWay}" />
-        <CheckBox Content="Launch Autocup on Windows startup"
+        <CheckBox Content="Start Autocup automatically with Windows"
                   IsChecked="{x:Bind ViewModel.LaunchOnStartup, Mode=TwoWay}" />
+
         <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Content="Save Settings"
                     Style="{StaticResource AccentButtonStyle}"
                     Command="{x:Bind ViewModel.SaveSettingsCommand}" />
-            <TextBlock Text="Autocup v1.0.7"
+            <TextBlock Text="Autocup v1.0.9"
                        VerticalAlignment="Center" FontSize="12"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>
     </StackPanel>
 </Page>
-
-
-
-
 
 

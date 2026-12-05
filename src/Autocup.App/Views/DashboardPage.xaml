@@ -7,54 +7,88 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1" CornerRadius="6" Padding="14">
-            <StackPanel Spacing="8">
-                <TextBlock Text="{x:Bind ViewModel.StatusHeadline, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <ProgressBar Value="{x:Bind ViewModel.ProgressPercentage, Mode=OneWay}" Maximum="100" Height="6" />
+                BorderThickness="1" CornerRadius="8" Padding="14">
+            <StackPanel Spacing="10">
                 <Grid>
-                    <TextBlock Text="{x:Bind ViewModel.CurrentFileName, Mode=OneWay}" FontSize="12"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Text="{x:Bind ViewModel.TransferMetricsText, Mode=OneWay}" FontSize="12"
-                               HorizontalAlignment="Right"
+                    <TextBlock Text="{x:Bind ViewModel.StatusHeadline, Mode=OneWay}"
+                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.TransferMetricsText, Mode=OneWay}"
+                               FontSize="12" HorizontalAlignment="Right"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Grid>
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
-                    <ComboBox Header="Connected Memory Card"
-                              Width="310"
+
+                <ProgressBar Value="{x:Bind ViewModel.ProgressPercentage, Mode=OneWay}" Maximum="100" Height="6" />
+
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ComboBox PlaceholderText="Insert a camera SD card..."
+                              HorizontalAlignment="Stretch"
                               ItemsSource="{x:Bind ViewModel.ConnectedDrives}"
                               SelectedItem="{x:Bind ViewModel.SelectedDrive, Mode=TwoWay}"
                               DisplayMemberPath="DisplayHeader" />
-                    <Button Content="Backup Now"
+
+                    <Button Grid.Column="1" Content="Backup Now"
                             Style="{StaticResource AccentButtonStyle}"
-                            VerticalAlignment="Bottom"
                             Command="{x:Bind ViewModel.BackupSelectedDriveCommand}" />
-                    <Button Content="Refresh"
-                            VerticalAlignment="Bottom"
+
+                    <Button Grid.Column="2" Content="Refresh"
                             Command="{x:Bind ViewModel.RefreshDrivesCommand}" />
-                    <Button Content="Cancel"
-                            VerticalAlignment="Bottom"
+
+                    <Button Grid.Column="3" Content="Cancel"
                             IsEnabled="{x:Bind ViewModel.IsTransferring, Mode=OneWay}"
                             Command="{x:Bind ViewModel.CancelActiveTransferCommand}" />
-                </StackPanel>
+                </Grid>
             </StackPanel>
         </Border>
 
-        <TextBlock Grid.Row="1" Text="Recent Sessions" Style="{StaticResource BodyStrongTextBlockStyle}" />
+        <Border Grid.Row="1"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1" CornerRadius="8" Padding="12,8">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.RecentSessions}" SelectionMode="None" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <TextBlock Text="Save backups to:" VerticalAlignment="Center" FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="DestinationText" Grid.Column="1" VerticalAlignment="Center"
+                           FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="2" Content="Change..." Padding="10,4" FontSize="12" Click="OnChangeFolderClick" />
+                <Button Grid.Column="3" Content="Open" Padding="10,4" FontSize="12" Click="OnOpenFolderClick" />
+            </Grid>
+        </Border>
+
+        <TextBlock Grid.Row="2" Text="Recent Backups" Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+        <ListView Grid.Row="3"
+                  ItemsSource="{x:Bind ViewModel.RecentSessions}"
+                  SelectionMode="None"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <Border Padding="10,6" Margin="0,2" CornerRadius="4"
+                    <Border Padding="10,6" Margin="0,2" CornerRadius="6"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding CardName}" FontWeight="SemiBold" FontSize="12" />
@@ -69,5 +103,3 @@
         </ListView>
     </Grid>
 </Page>
-
-

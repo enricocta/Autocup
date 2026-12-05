@@ -1,26 +1,31 @@
-# Autocup
+﻿<p align="center">
+  <img src="src/Autocup.App/Assets/StoreLogo.png" width="96" height="96" alt="Autocup Logo" />
+</p>
 
-**Autocup** is a modern, open-source Windows desktop application built with **WinUI 3 (Windows App SDK 2.7)** and **.NET 11** for photographers, videographers, and visual creatives to automate memory card ingestion, organization, SHA-256 verification, optional formatting, and safe ejection.
+<h1 align="center">Autocup</h1>
 
-## Core Capabilities
-- **Automatic Volume Detection & Toast Prompts:** Detects SD, microSD, and CFexpress card insertions in real time with interactive **Backup Now / Skip** Windows App Notifications or hands-free **Full Auto** mode per card.
-- **Flexible Media Filtering:** Supports **Full Content**, **Photos Only** (RAW + standard stills), **Videos Only** (`.mp4`, `.mov`, `.mxf`, `.braw`, `.r3d`, `.crm`, etc.), and **Photos & Videos** with optional sidecars (`.xmp`, `.thm`, `.xml`).
-- **Customizable Date Formats & Folder Templates:** Configure presets (`mm-dd-yy`, `yy-mm-dd`, `dd-mm-yy`, `yyyy-MM-dd`, `dd.MM.yyyy`) or custom patterns and folder tokens (`{date}`, `{card_name}`, `{card_id}`, `{media_type}`, `{file_ext}`, `{session_index}`) with live path previews and automatic multi-card same-day collision disambiguation.
-- **Duplicate Protection (`Skip` vs. `Rename`):** Scans destination folders and SQLite transfer history on re-backup to skip existing files or save incoming duplicates using customizable naming templates (`{name}_dup{n}{ext}`).
-- **Atomic Copy, SHA-256 Read-Back & Safe Post-Actions:** Writes via `.autocup.tmp` staging files, cleans up immediately if a card is yanked mid-transfer, verifies SHA-256 checksums, and supports guarded auto-format (off by default, per-card whitelist required) and safe Win32 dismount/eject.
-- **SQLite Session & File Audit Log:** Tracks every session and individual file outcome in `%LocalAppData%\Autocup\autocup.db`.
+<p align="center">
+  Fast, automatic camera memory card backups for Windows 11.
+</p>
 
-## One-Click GitHub Setup & Local Build (Windows)
+---
+
+## Features
+
+- **1-Click & Auto Backup:** Detects camera SD cards and copies photos and videos to your chosen folder with live speed and progress.
+- **Clean Folder Organization:** Sorts files automatically by date, camera, card name, or media type (`Photos` / `Videos`).
+- **Safe & Verified Transfers:** Optional checksum verification to confirm every file matches the original, plus automatic card ejection when done.
+- **Quick History Search:** Find past transfers by card name, folder, or filename and open destination folders in one click.
+- **Native Windows 11 Design:** Runs quietly in the system tray and follows Windows Light and Dark mode automatically.
+
+## Quick Start
+
+1. Download the latest release ZIP from the **[Releases](../../releases)** page and extract it.
+2. Launch **`Autocup.App.exe`** (requires Windows 10/11 x64, [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/), and [Windows App Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)).
+3. Choose your backup folder on the **Backup** tab, insert a memory card, and click **Backup Now**.
+
+## Build from Source
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\setup-and-build.ps1
+dotnet publish src/Autocup.App/Autocup.App.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained false -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=false -o artifacts/local-win-x64
 ```
-
-## Automated MSIX Releases via GitHub Actions
-Pushing a semantic version tag (`v*`) triggers `.github/workflows/build-and-test.yml` to run all tests, build and sign `x64` and `ARM64` `.msix` installers, generate `SHA256SUMS.txt`, and publish a GitHub Release automatically:
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-## License
-Released under the [MIT License](LICENSE).

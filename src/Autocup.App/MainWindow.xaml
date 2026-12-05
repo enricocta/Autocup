@@ -10,11 +10,10 @@
         <media:MicaBackdrop Kind="BaseAlt" />
     </Window.SystemBackdrop>
 
-    <Grid>
+    <Grid x:Name="RootGrid" Loaded="OnThemeChanged" ActualThemeChanged="OnThemeChanged">
         <tb:TaskbarIcon
             x:Name="TrayIcon"
-            IconSource="ms-appx:///Assets/Autocup.ico"
-            ToolTipText="Autocup — Watching for memory cards"
+            ToolTipText="Autocup — Ready for memory cards"
             LeftClickCommand="{x:Bind ShowWindowCommand}">
             <tb:TaskbarIcon.ContextFlyout>
                 <MenuFlyout>
@@ -33,13 +32,14 @@
             SelectionChanged="OnNavigationSelectionChanged">
 
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Dashboard" Tag="Dashboard" Icon="Sync" />
-                <NavigationViewItem Content="Rules" Tag="Rules" Icon="Folder" />
-                <NavigationViewItem Content="Cards" Tag="Cards" Icon="SaveLocal" />
-                <NavigationViewItem Content="History" Tag="History" Icon="List" />
+                <NavigationViewItem Content="Backup" Tag="Dashboard" Icon="Sync" />
+                <NavigationViewItem Content="Organize" Tag="Rules" Icon="Folder" />
+                <NavigationViewItem Content="History" Tag="History" Icon="Clock" />
             </NavigationView.MenuItems>
 
-            <Frame x:Name="ContentFrame" Padding="16,10" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+            <Frame x:Name="ContentFrame" Padding="18,12"
+                   ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
         </NavigationView>
     </Grid>
 </Window>
