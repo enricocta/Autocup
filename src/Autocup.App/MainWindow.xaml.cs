@@ -1,4 +1,5 @@
-﻿using Autocup.App.Services;
+﻿using System.Runtime.InteropServices;
+using Autocup.App.Services;
 using Autocup.App.Views;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,11 +8,24 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
+using WinRT.Interop;
 
 namespace Autocup.App;
 
 public sealed partial class MainWindow : Window
 {
+    private const uint IMAGE_ICON = 1;
+    private const uint LR_LOADFROMFILE = 0x00000010;
+    private const uint WM_SETICON = 0x0080;
+    private static readonly IntPtr ICON_SMALL = IntPtr.Zero;
+    private static readonly IntPtr ICON_BIG = new(1);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
     private bool _isExplicitExit;
 
     public IRelayCommand ShowWindowCommand { get; }
@@ -34,7 +48,17 @@ public sealed partial class MainWindow : Window
             if (File.Exists(icoPath))
             {
                 AppWindow.SetIcon(icoPath);
-                TrayIcon.IconSource = new BitmapImage(new Uri(icoPath));
+                var hwnd = WindowNative.GetWindowHandle(this);
+                var hSmall = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
+                var hBig = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
+                if (hSmall != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_SMALL, hSmall);
+                if (hBig != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_BIG, hBig);
+            }
+
+            var trayPngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
+            if (File.Exists(trayPngPath))
+            {
+                TrayIcon.IconSource = new BitmapImage(new Uri(trayPngPath));
             }
         }
         catch { }

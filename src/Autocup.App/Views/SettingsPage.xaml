@@ -17,10 +17,11 @@
             <Button Content="Save Settings"
                     Style="{StaticResource AccentButtonStyle}"
                     Command="{x:Bind ViewModel.SaveSettingsCommand}" />
-            <TextBlock Text="Autocup v1.0.1"
+            <TextBlock Text="Autocup v1.0.2"
                        VerticalAlignment="Center" FontSize="12"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>
     </StackPanel>
 </Page>
+
 
