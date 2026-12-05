@@ -9,31 +9,38 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
-using WinRT.Interop;
 
 namespace Autocup.App;
 
 public sealed partial class MainWindow : Window
 {
-    private const uint IMAGE_ICON = 1;
-    private const uint LR_LOADFROMFILE = 0x00000010;
-    private const uint WM_SETICON = 0x0080;
-    private static readonly IntPtr ICON_SMALL = IntPtr.Zero;
-    private static readonly IntPtr ICON_BIG = new(1);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandleW(string? lpModuleName);
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern uint ExtractIconExW(string lpszFile, int nIconIndex, out IntPtr phiconLarge, out IntPtr phiconSmall, uint nIcons);
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
 
     private bool _isExplicitExit;
-    private bool _trayInitialized;
 
     public IRelayCommand ShowWindowCommand { get; }
+
+    static MainWindow()
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            try
+            {
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Autocup");
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(
+                    Path.Combine(dir, "crash.log"),
+                    e.ExceptionObject?.ToString() ?? "Unknown startup error");
+            }
+            catch { }
+        };
+    }
 
     public MainWindow()
     {
@@ -49,50 +56,37 @@ public sealed partial class MainWindow : Window
 
         ApplyWindowAndTrayIcons();
 
-        Activated += OnFirstActivated;
         Closed += OnWindowClosed;
         RootNav.SelectedItem = RootNav.MenuItems[0];
     }
 
     private void ApplyWindowAndTrayIcons()
     {
-        var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Autocup.ico");
-        IntPtr hSmall = IntPtr.Zero;
-        IntPtr hBig = IntPtr.Zero;
-
-        if (File.Exists(icoPath))
+        try
         {
-            hSmall = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
-            hBig = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
+            var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Autocup.ico");
+            if (File.Exists(icoPath))
+            {
+                AppWindow.SetIcon(icoPath);
+            }
+            else
+            {
+                var hIcon = LoadIconW(GetModuleHandleW(null), new IntPtr(32512));
+                if (hIcon != IntPtr.Zero)
+                    AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(hIcon));
+            }
         }
+        catch { }
 
-        if ((hSmall == IntPtr.Zero || hBig == IntPtr.Zero) && !string.IsNullOrEmpty(Environment.ProcessPath))
+        try
         {
-            ExtractIconExW(Environment.ProcessPath, 0, out hBig, out hSmall, 1);
+            var trayPngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
+            if (File.Exists(trayPngPath))
+            {
+                TrayIcon.IconSource = new BitmapImage(new Uri(trayPngPath));
+            }
         }
-
-        var hwnd = WindowNative.GetWindowHandle(this);
-        if (hSmall != IntPtr.Zero)
-            SendMessage(hwnd, WM_SETICON, ICON_SMALL, hSmall);
-
-        if (hBig != IntPtr.Zero)
-        {
-            SendMessage(hwnd, WM_SETICON, ICON_BIG, hBig);
-            AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(hBig));
-        }
-
-        var trayPngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
-        if (File.Exists(trayPngPath))
-        {
-            TrayIcon.IconSource = new BitmapImage(new Uri(trayPngPath));
-        }
-    }
-
-    private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
-    {
-        if (_trayInitialized) return;
-        _trayInitialized = true;
-        try { TrayIcon.ForceCreate(); } catch { }
+        catch { }
     }
 
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
