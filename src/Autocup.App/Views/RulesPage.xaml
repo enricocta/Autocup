@@ -1,108 +1,210 @@
 ﻿<Page
     x:Class="Autocup.App.Views.RulesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:Autocup.App.Views">
 
-    <Grid RowSpacing="10">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="12" Padding="0,0,0,12">
 
-        <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1" CornerRadius="8" Padding="12,8">
-            <StackPanel Spacing="2">
-                <TextBlock Text="Example Folder Output" FontWeight="SemiBold" FontSize="11"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBlock Text="{x:Bind ViewModel.LivePhotoPreviewPath, Mode=OneWay}"
-                           FontFamily="Cascadia Code, Consolas" FontSize="12"
-                           TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
-            </StackPanel>
-        </Border>
+            <!-- Unified Section: Folder Output Preview + Reorderable Folder Structure -->
+            <Border x:Name="PreviewCard"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <Grid>
+                    <!-- Hardware-accelerated WinUI 3 Accent Glow & Border Flash (fires only on card reorder) -->
+                    <Border x:Name="PreviewGlowOverlay"
+                            CornerRadius="8"
+                            Opacity="0"
+                            IsHitTestVisible="False"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}" />
+                    <Border x:Name="PreviewBorderFlash"
+                            CornerRadius="8"
+                            Opacity="0"
+                            IsHitTestVisible="False"
+                            BorderThickness="1.5"
+                            BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" />
 
-        <Grid Grid.Row="1" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="170" />
-            </Grid.ColumnDefinitions>
+                    <StackPanel Padding="14" Spacing="12">
+                        <!-- Folder Output Preview -->
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE8B7;"
+                                          FontSize="15"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Folder Output Preview"
+                                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            </StackPanel>
 
-            <ComboBox x:Name="LayoutPresetBox"
-                      Header="Folder Organization"
-                      HorizontalAlignment="Stretch"
-                      SelectionChanged="OnLayoutPresetChanged">
-                <ComboBoxItem Content="Date / Camera / Card / Photos &amp; Videos" Tag="{}{date}\{camera}\{card_name}\{media_type}" />
-                <ComboBoxItem Content="Date / Camera / Card" Tag="{}{date}\{camera}\{card_name}" />
-                <ComboBoxItem Content="Camera / Date / Card" Tag="{}{camera}\{date}\{card_name}" />
-                <ComboBoxItem Content="Date / Card" Tag="{}{date}\{card_name}" />
-                <ComboBoxItem Content="Custom pattern..." Tag="CUSTOM" />
-            </ComboBox>
+                            <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    CornerRadius="6"
+                                    Padding="12,9">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- PC Icon -->
+                                    <FontIcon Glyph="&#xE7F8;"
+                                              FontSize="15"
+                                              VerticalAlignment="Center"
+                                              Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    <TextBlock x:Name="SinglePreviewText"
+                                               Grid.Column="1"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
 
-            <ComboBox Grid.Column="1"
-                      Header="Date Style"
-                      IsEditable="True"
-                      ItemsSource="{x:Bind ViewModel.DateFormatPresets}"
-                      Text="{x:Bind ViewModel.SelectedDateFormat, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                      HorizontalAlignment="Stretch" />
-        </Grid>
+                        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-        <TextBox x:Name="CustomTemplateBox"
-                 Grid.Row="2"
-                 Visibility="Collapsed"
-                 Header="Custom Pattern ({date}, {camera}, {card_name}, {media_type})"
-                 Text="{x:Bind ViewModel.FolderTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <!-- Folder Structure (Inside same section directly under Preview) -->
+                        <StackPanel Spacing="8">
+                            <Grid>
+                                <TextBlock Text="Folder Structure"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="Drag cards to reorder hierarchy"
+                                           FontSize="11"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            </Grid>
 
-        <Grid Grid.Row="3" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+                            <ListView x:Name="FolderCardsListView"
+                                      CanDragItems="True"
+                                      AllowDrop="True"
+                                      CanReorderItems="True"
+                                      SelectionMode="None"
+                                      ScrollViewer.HorizontalScrollMode="Auto"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                      ScrollViewer.VerticalScrollMode="Disabled"
+                                      ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListView.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <ItemsStackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ListView.ItemsPanel>
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="Margin" Value="0,0,8,0" />
+                                        <Setter Property="MinWidth" Value="0" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="views:FolderSegmentCard">
+                                        <Border Width="136"
+                                                Padding="10,9"
+                                                CornerRadius="8"
+                                                Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1">
+                                            <StackPanel Spacing="4">
+                                                <Grid>
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <FontIcon Glyph="{x:Bind Glyph}"
+                                                                  FontSize="12"
+                                                                  Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                        <TextBlock Text="{x:Bind Title}"
+                                                                   FontSize="12"
+                                                                   FontWeight="SemiBold" />
+                                                    </StackPanel>
+                                                    <FontIcon Glyph="&#xE76F;"
+                                                              FontSize="11"
+                                                              HorizontalAlignment="Right"
+                                                              VerticalAlignment="Center"
+                                                              Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                                </Grid>
+                                                <TextBlock Text="{x:Bind SampleValue, Mode=OneWay}"
+                                                           FontSize="11"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
-            <ComboBox x:Name="MediaFilterBox"
-                      Header="Files to Copy"
-                      HorizontalAlignment="Stretch"
-                      SelectionChanged="OnMediaFilterChanged">
-                <ComboBoxItem Content="Photos &amp; Videos" Tag="PhotosAndVideos" />
-                <ComboBoxItem Content="Photos Only" Tag="PhotosOnly" />
-                <ComboBoxItem Content="Videos Only" Tag="VideosOnly" />
-                <ComboBoxItem Content="Everything on Card" Tag="FullContent" />
-            </ComboBox>
+            <!-- Files to Copy Section (4 Checkboxes with Icons) -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="Files to Copy"
+                               Style="{StaticResource BodyStrongTextBlockStyle}"
+                               Margin="0,0,0,2" />
 
-            <ComboBox x:Name="DuplicateBox"
-                      Grid.Column="1"
-                      Header="If File Already Exists"
-                      HorizontalAlignment="Stretch"
-                      SelectionChanged="OnDuplicateChanged">
-                <ComboBoxItem Content="Skip existing file" Tag="Skip" />
-                <ComboBoxItem Content="Keep both (rename new file)" Tag="Rename" />
-            </ComboBox>
-        </Grid>
+                    <CheckBox x:Name="PhotoCheckBox"
+                              Checked="OnMediaOptionChanged"
+                              Unchecked="OnMediaOptionChanged">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xEB9F;"
+                                      FontSize="14"
+                                      Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Photo" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </CheckBox>
 
-        <Grid Grid.Row="4" ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+                    <CheckBox x:Name="VideoCheckBox"
+                              Checked="OnMediaOptionChanged"
+                              Unchecked="OnMediaOptionChanged">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE714;"
+                                      FontSize="14"
+                                      Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Video" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </CheckBox>
 
-            <StackPanel Spacing="2">
-                <CheckBox Content="Ask before starting backup" IsChecked="{x:Bind ViewModel.PromptBeforeBackup, Mode=TwoWay}" />
-                <CheckBox Content="Verify copied files match originals" IsChecked="{x:Bind ViewModel.VerifyChecksum, Mode=TwoWay}" />
-            </StackPanel>
+                    <CheckBox x:Name="SidecarCheckBox"
+                              Checked="OnMediaOptionChanged"
+                              Unchecked="OnMediaOptionChanged">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <!-- File icon with Settings gear badge -->
+                            <Grid Width="16" Height="16" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE8A5;"
+                                          FontSize="14"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Top"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <FontIcon Glyph="&#xE713;"
+                                          FontSize="8"
+                                          HorizontalAlignment="Right"
+                                          VerticalAlignment="Bottom"
+                                          Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <TextBlock Text="Sidecar (XMP, XML, etc)" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </CheckBox>
 
-            <StackPanel Grid.Column="1" Spacing="2">
-                <CheckBox Content="Safely eject card when finished" IsChecked="{x:Bind ViewModel.AutoEjectCard, Mode=TwoWay}" />
-                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-                    <Button Content="Save Changes"
-                            Style="{StaticResource AccentButtonStyle}"
-                            Command="{x:Bind ViewModel.SaveRulesCommand}" />
-                    <TextBlock Text="{x:Bind ViewModel.SaveFeedback, Mode=OneWay}"
-                               VerticalAlignment="Center" FontSize="12"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <CheckBox x:Name="FullCardCheckBox"
+                              Checked="OnFullCardChanged"
+                              Unchecked="OnFullCardChanged">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xEDA2;"
+                                      FontSize="14"
+                                      Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            <TextBlock Text="Full Card Content" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </CheckBox>
                 </StackPanel>
-            </StackPanel>
-        </Grid>
-    </Grid>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
 </Page>

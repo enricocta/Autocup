@@ -1,9 +1,11 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Autocup.App.ViewModels;
 using Autocup.Core.Models;
@@ -15,6 +17,22 @@ using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
 namespace Autocup.App.Services;
+
+public sealed class BackupHistoryFileRecord
+{
+    public string FileName { get; set; } = string.Empty;
+    public string Status { get; set; } = "Copied";
+}
+
+public sealed class BackupHistoryRecord
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string CardName { get; set; } = string.Empty;
+    public string DestinationFolder { get; set; } = string.Empty;
+    public DateTime CompletedAt { get; set; } = DateTime.Now;
+    public string Status { get; set; } = "Completed";
+    public List<BackupHistoryFileRecord> Files { get; set; } = [];
+}
 
 public enum BackupJobState
 {
@@ -110,10 +128,21 @@ public sealed class BackupJobItem : INotifyPropertyChanged
 
     public Brush ProgressBrush => ResolveWinUI3Brush(_state);
 
-    // WinUI 3 semantic colors applied to icon + text only
-    public Brush PauseButtonForeground => _state == BackupJobState.Paused
-        ? ResolveBrushByKey("SystemFillColorSuccessBrush", Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F))
-        : ResolveBrushByKey("SystemFillColorCautionBrush", Color.FromArgb(0xFF, 0xFC, 0xE1, 0x00));
+    public Brush PauseButtonForeground
+    {
+        get
+        {
+            if (_state == BackupJobState.Paused)
+            {
+                return ResolveBrushByKey("SystemFillColorSuccessBrush", Color.FromArgb(0xFF, 0x6C, 0xCB, 0x5F));
+            }
+
+            bool isLight = Application.Current?.RequestedTheme == ApplicationTheme.Light;
+            return new SolidColorBrush(isLight
+                ? Color.FromArgb(0xFF, 0x94, 0x72, 0x1E)
+                : Color.FromArgb(0xFF, 0xD4, 0xB8, 0x6A));
+        }
+    }
 
     public Brush CancelButtonForeground =>
         ResolveBrushByKey("SystemFillColorCriticalBrush", Color.FromArgb(0xFF, 0xFF, 0x99, 0xA4));
@@ -280,7 +309,9 @@ public sealed class BackupJobItem : INotifyPropertyChanged
 
     private static Brush ResolveWinUI3Brush(BackupJobState state) => state switch
     {
-        BackupJobState.Paused => ResolveBrushByKey("SystemFillColorCautionBrush", Colors.Gold),
+        BackupJobState.Paused => new SolidColorBrush(Application.Current?.RequestedTheme == ApplicationTheme.Light
+            ? Color.FromArgb(0xFF, 0x94, 0x72, 0x1E)
+            : Color.FromArgb(0xFF, 0xD4, 0xB8, 0x6A)),
         BackupJobState.Cancelled or BackupJobState.Error => ResolveBrushByKey("SystemFillColorCriticalBrush", Colors.IndianRed),
         BackupJobState.Completed => ResolveBrushByKey("SystemFillColorSuccessBrush", Colors.LimeGreen),
         _ => ResolveBrushByKey("AccentFillColorDefaultBrush", Colors.DodgerBlue)
@@ -301,6 +332,15 @@ public sealed class BackupJobItem : INotifyPropertyChanged
 
 public sealed class MultiBackupManager
 {
+    private static readonly SemaphoreSlim HistoryFileLock = new(1, 1);
+
+    public static string HistoryStoreFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Autocup",
+        "backup_history.json");
+
+    public event Action? HistoryUpdated;
+
     private sealed class SpeedEstimator
     {
         private double _emaBytesPerSec;
@@ -357,16 +397,21 @@ public sealed class MultiBackupManager
         }
     }
 
-    private static readonly HashSet<string> PhotoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    public static readonly HashSet<string> PhotoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp",
         ".arw", ".cr2", ".cr3", ".nef", ".nrw", ".raf", ".dng", ".orf", ".rw2", ".pef", ".srw"
     };
 
-    private static readonly HashSet<string> VideoAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+    public static readonly HashSet<string> VideoAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mp4", ".mov", ".mxf", ".avi", ".mkv", ".mts", ".m2ts", ".insv", ".lrv", ".360",
         ".wav", ".mp3", ".aac", ".flac", ".m4a"
+    };
+
+    public static readonly HashSet<string> SidecarExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".xmp", ".xml", ".thm", ".lrf", ".srt", ".aae", ".ctg", ".bnp", ".inp", ".moi", ".pp3"
     };
 
     public ObservableCollection<BackupJobItem> ActiveJobs { get; } = [];
@@ -450,15 +495,75 @@ public sealed class MultiBackupManager
         }
     }
 
-    /// <summary>
-    /// Triple-guards folder date tokens so lowercase 'mm' (minutes) or uppercase 'YYYY'/'DD' are always valid calendar date tokens.
-    /// </summary>
+    public static async Task<List<BackupHistoryRecord>> LoadPersistedHistoryAsync()
+    {
+        await HistoryFileLock.WaitAsync();
+        try
+        {
+            if (!File.Exists(HistoryStoreFilePath))
+                return [];
+
+            string json = await File.ReadAllTextAsync(HistoryStoreFilePath);
+            if (string.IsNullOrWhiteSpace(json))
+                return [];
+
+            return JsonSerializer.Deserialize<List<BackupHistoryRecord>>(json) ?? [];
+        }
+        catch
+        {
+            return [];
+        }
+        finally
+        {
+            HistoryFileLock.Release();
+        }
+    }
+
+    private static async Task AppendPersistedHistoryAsync(BackupHistoryRecord record)
+    {
+        await HistoryFileLock.WaitAsync();
+        try
+        {
+            string? dir = Path.GetDirectoryName(HistoryStoreFilePath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            List<BackupHistoryRecord> existing = [];
+            if (File.Exists(HistoryStoreFilePath))
+            {
+                try
+                {
+                    string raw = await File.ReadAllTextAsync(HistoryStoreFilePath);
+                    if (!string.IsNullOrWhiteSpace(raw))
+                        existing = JsonSerializer.Deserialize<List<BackupHistoryRecord>>(raw) ?? [];
+                }
+                catch { }
+            }
+
+            existing.Insert(0, record);
+            if (existing.Count > 250)
+            {
+                existing = existing.Take(250).ToList();
+            }
+
+            string json = JsonSerializer.Serialize(existing, new JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(HistoryStoreFilePath, json);
+        }
+        catch { }
+        finally
+        {
+            HistoryFileLock.Release();
+        }
+    }
+
     public static string NormalizeDateFormat(string? rawFormat)
     {
         if (string.IsNullOrWhiteSpace(rawFormat))
             return "yyyy-MM-dd";
 
-        string normalized = rawFormat.Trim();
+        string normalized = rawFormat.Trim().Replace('.', '-');
         normalized = Regex.Replace(normalized, @"(?<![A-Za-z])mm(?![A-Za-z])", "MM");
         normalized = normalized.Replace("YYYY", "yyyy", StringComparison.Ordinal)
                                .Replace("YY", "yy", StringComparison.Ordinal);
@@ -474,6 +579,89 @@ public sealed class MultiBackupManager
         {
             return "yyyy-MM-dd";
         }
+    }
+
+    public static string ClassifyMediaFolder(string extension)
+    {
+        if (PhotoExtensions.Contains(extension))
+            return "Photos";
+        if (SidecarExtensions.Contains(extension))
+        {
+            return extension.ToLowerInvariant() switch
+            {
+                ".xmp" or ".aae" or ".pp3" => "Photos",
+                _ => "Videos"
+            };
+        }
+        return "Videos";
+    }
+
+    public static string ClassifyMediaFolder(FileInfo file, bool copyPhotos = true, bool copyVideos = true)
+    {
+        string ext = file.Extension;
+        if (PhotoExtensions.Contains(ext))
+            return "Photos";
+        if (VideoAudioExtensions.Contains(ext))
+            return "Videos";
+
+        return ResolveSidecarParentFolder(file, copyPhotos, copyVideos);
+    }
+
+    private static string ResolveSidecarParentFolder(FileInfo sidecarFile, bool copyPhotos, bool copyVideos)
+    {
+        string ext = sidecarFile.Extension.ToLowerInvariant();
+        string stem = Path.GetFileNameWithoutExtension(sidecarFile.Name);
+        string altStem = Regex.Replace(stem, @"M\d{2}$", string.Empty, RegexOptions.IgnoreCase);
+
+        try
+        {
+            string? dir = sidecarFile.DirectoryName;
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+            {
+                bool dirHasPhotos = false;
+                bool dirHasVideos = false;
+
+                foreach (var siblingPath in Directory.EnumerateFiles(dir))
+                {
+                    if (string.Equals(siblingPath, sidecarFile.FullName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string sibExt = Path.GetExtension(siblingPath);
+                    bool isPhoto = PhotoExtensions.Contains(sibExt);
+                    bool isVideo = VideoAudioExtensions.Contains(sibExt);
+                    if (!isPhoto && !isVideo)
+                        continue;
+
+                    if (isPhoto) dirHasPhotos = true;
+                    if (isVideo) dirHasVideos = true;
+
+                    string sibStem = Path.GetFileNameWithoutExtension(siblingPath);
+                    if (string.Equals(sibStem, stem, StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrEmpty(altStem) && string.Equals(sibStem, altStem, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return isPhoto ? "Photos" : "Videos";
+                    }
+                }
+
+                if (ext is ".xmp" or ".aae" or ".pp3")
+                    return "Photos";
+                if (ext is ".xml" or ".thm" or ".lrf" or ".srt" or ".bnp" or ".inp" or ".moi")
+                    return "Videos";
+
+                if (dirHasVideos && !dirHasPhotos)
+                    return "Videos";
+                if (dirHasPhotos && !dirHasVideos)
+                    return "Photos";
+            }
+        }
+        catch { }
+
+        if (ext is ".xmp" or ".aae" or ".pp3")
+            return "Photos";
+        if (ext is ".xml" or ".thm" or ".lrf" or ".srt" or ".bnp" or ".inp" or ".moi")
+            return "Videos";
+
+        return copyVideos && !copyPhotos ? "Videos" : "Photos";
     }
 
     private static DateTime ResolveCaptureDate(FileInfo file)
@@ -518,15 +706,23 @@ public sealed class MultiBackupManager
         string dateFormat = NormalizeDateFormat(rawDateFormat);
 
         var mode = ReadRule(rules, default(BackupMode), "BackupMode", "Mode", "SelectedBackupMode");
+        string modeName = mode.ToString();
+        bool copyPhotos = ReadRule(rules, modeName is not ("VideosOnly" or "SidecarsOnly"), "CopyPhotos");
+        bool copyVideos = ReadRule(rules, modeName is not ("PhotosOnly" or "SidecarsOnly"), "CopyVideos");
+        bool includeSidecars = ReadRule(rules, modeName is not ("PhotosOnly" or "VideosOnly"), "IncludeSidecars");
+        bool fullCardContent = ReadRule(rules, modeName == "FullContent", "FullCardContent");
+
         var dupPolicy = ReadRule(rules, DuplicatePolicy.Skip, "DuplicatePolicy", "SelectedDuplicatePolicy");
         bool verifyChecksum = rules.VerifyChecksum;
         var ct = job.CancellationSource.Token;
+
+        string cardLabel = string.IsNullOrWhiteSpace(device.VolumeLabel) ? device.DisplayName : device.VolumeLabel;
 
         try
         {
             if (device.IsMtp)
             {
-                await ExecuteMtpBackupAsync(device, job, destRoot, folderTemplate, dateFormat, dispatcher, ct);
+                await ExecuteMtpBackupAsync(services, device, cardLabel, job, destRoot, folderTemplate, dateFormat, dispatcher, ct);
                 return;
             }
 
@@ -537,7 +733,7 @@ public sealed class MultiBackupManager
                 throw new InvalidOperationException("Destination folder cannot be inside the source device.");
             }
 
-            var files = EnumerateMediaFiles(sourceRoot, mode);
+            var files = EnumerateMediaFiles(sourceRoot, copyPhotos, copyVideos, includeSidecars, fullCardContent);
             int totalFiles = files.Count;
             long totalBytes = files.Sum(f => f.Length);
 
@@ -545,7 +741,7 @@ public sealed class MultiBackupManager
             {
                 dispatcher.TryEnqueue(() =>
                 {
-                    job.StatusText = "No matching media files found";
+                    job.StatusText = "No matching files found";
                     job.MetricsText = "0 / 0 files";
                     job.ProgressPercentage = 100;
                     job.State = BackupJobState.Completed;
@@ -559,6 +755,8 @@ public sealed class MultiBackupManager
             int copiedCount = 0;
             int skippedCount = 0;
             long lastUiTickMs = 0;
+            string? resolvedCardFolder = null;
+            var recordedItems = new List<(string FileName, string Status)>();
             var estimator = new SpeedEstimator();
             var sw = Stopwatch.StartNew();
 
@@ -567,26 +765,26 @@ public sealed class MultiBackupManager
                 ct.ThrowIfCancellationRequested();
                 await WaitWithStopwatchAsync(job, sw, ct);
 
-                string mediaFolder = PhotoExtensions.Contains(file.Extension) ? "Photos" : "Videos";
+                string mediaFolder = ClassifyMediaFolder(file, copyPhotos, copyVideos);
                 DateTime captureTime = ResolveCaptureDate(file);
                 string dateStamp = captureTime.ToString(dateFormat);
 
                 string relDir = folderTemplate
                     .Replace("{date}", SanitizePathSegment(dateStamp), StringComparison.OrdinalIgnoreCase)
                     .Replace("{camera}", SanitizePathSegment(device.GearLabel), StringComparison.OrdinalIgnoreCase)
-                    .Replace("{card_name}", SanitizePathSegment(device.VolumeLabel), StringComparison.OrdinalIgnoreCase)
+                    .Replace("{card_name}", SanitizePathSegment(cardLabel), StringComparison.OrdinalIgnoreCase)
                     .Replace("{media_type}", mediaFolder, StringComparison.OrdinalIgnoreCase);
 
                 string targetDir = Path.Combine(destRoot, relDir);
                 Directory.CreateDirectory(targetDir);
                 job.RecordCreatedDirectory(targetDir);
+                resolvedCardFolder ??= ResolveCardFolderFromTargetDir(targetDir, cardLabel);
                 string targetPath = Path.Combine(targetDir, file.Name);
 
                 if (File.Exists(targetPath))
                 {
                     var existingInfo = new FileInfo(targetPath);
                     bool exactSizeMatch = existingInfo.Length == file.Length;
-                    // Fast metadata match (2s FAT32/exFAT resolution) avoids re-reading multi-GB SD cards on re-backup
                     bool timestampMatch = Math.Abs((existingInfo.LastWriteTimeUtc - file.LastWriteTimeUtc).TotalSeconds) <= 2.0;
 
                     bool alreadyBackedUp = false;
@@ -608,6 +806,7 @@ public sealed class MultiBackupManager
                         processedFiles++;
                         skippedCount++;
                         processedBytes += file.Length;
+                        recordedItems.Add((file.Name, "SkippedDuplicate"));
                         UpdateProgressThrottled(
                             dispatcher,
                             job,
@@ -624,7 +823,6 @@ public sealed class MultiBackupManager
                         continue;
                     }
 
-                    // Different content or Rename policy: auto-increment suffix so nothing is overwritten
                     string baseName = Path.GetFileNameWithoutExtension(file.Name);
                     int counter = 1;
                     while (File.Exists(targetPath))
@@ -676,6 +874,7 @@ public sealed class MultiBackupManager
                     () => dispatcher.TryEnqueue(() => job.StatusText = $"Verifying {file.Name}..."));
 
                 job.RecordCopiedFile(targetPath);
+                recordedItems.Add((Path.GetFileName(targetPath), "Copied"));
                 processedFiles++;
                 copiedCount++;
                 UpdateProgressThrottled(
@@ -715,14 +914,32 @@ public sealed class MultiBackupManager
                 doneMetrics = $"{totalFiles} / {totalFiles} files • {finalMbps:F1} MB/s";
             }
 
+            string finalFolder = resolvedCardFolder ?? destRoot;
+            var historyRecord = new BackupHistoryRecord
+            {
+                CardName = cardLabel,
+                DestinationFolder = finalFolder,
+                CompletedAt = DateTime.Now,
+                Status = "Completed",
+                Files = recordedItems.Select(x => new BackupHistoryFileRecord
+                {
+                    FileName = x.FileName,
+                    Status = x.Status
+                }).ToList()
+            };
+
+            await AppendPersistedHistoryAsync(historyRecord);
+            await TrySaveHistorySessionAsync(services, cardLabel, finalFolder, historyRecord.CompletedAt, "Completed", recordedItems);
+
             dispatcher.TryEnqueue(() =>
             {
                 job.StatusText = doneSummary;
                 job.MetricsText = doneMetrics;
-                job.CurrentFileText = $"Saved to {destRoot}";
+                job.CurrentFileText = $"Saved to {finalFolder}";
                 job.ProgressPercentage = 100;
                 job.State = BackupJobState.Completed;
 
+                HistoryUpdated?.Invoke();
                 try
                 {
                     var historyVm = services.GetService<HistoryViewModel>();
@@ -761,6 +978,130 @@ public sealed class MultiBackupManager
                 job.StatusText = $"Error: {ex.Message}";
                 job.State = BackupJobState.Error;
             });
+        }
+    }
+
+    private static string ResolveCardFolderFromTargetDir(string targetDir, string cardLabel)
+    {
+        var dir = new DirectoryInfo(targetDir);
+        string sanitizedCard = SanitizePathSegment(cardLabel);
+        var current = dir;
+        while (current is not null)
+        {
+            if (string.Equals(current.Name, sanitizedCard, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(current.Name, cardLabel, StringComparison.OrdinalIgnoreCase))
+            {
+                return current.FullName;
+            }
+            current = current.Parent;
+        }
+
+        if (dir.Name is "Photos" or "Videos" or "Sidecar" or "Media" && dir.Parent is not null)
+            return dir.Parent.FullName;
+
+        return dir.FullName;
+    }
+
+    private static async Task TrySaveHistorySessionAsync(
+        IServiceProvider services,
+        string cardName,
+        string destinationFolder,
+        DateTime completedAt,
+        string statusText,
+        List<(string FileName, string Status)> items)
+    {
+        try
+        {
+            var historyServiceType = AppDomain.CurrentDomain.GetAssemblies()
+                .SelectMany(a => { try { return a.GetTypes(); } catch { return []; } })
+                .FirstOrDefault(t => t.Name == "HistoryService");
+
+            if (historyServiceType is null)
+                return;
+
+            var historyService = services.GetService(historyServiceType);
+            if (historyService is null)
+                return;
+
+            var sessionType = AppDomain.CurrentDomain.GetAssemblies()
+                .SelectMany(a => { try { return a.GetTypes(); } catch { return []; } })
+                .FirstOrDefault(t => t.Name == "BackupSession");
+
+            if (sessionType is null || sessionType.GetConstructor(Type.EmptyTypes) is null)
+                return;
+
+            var session = Activator.CreateInstance(sessionType);
+            if (session is null)
+                return;
+
+            SetAnyProperty(session, cardName, "CardName", "DeviceName", "VolumeLabel", "Title");
+            SetAnyProperty(session, destinationFolder, "DestinationPath", "DestinationFolder", "FolderPath", "OutputPath");
+            SetAnyProperty(session, completedAt, "CompletedAt", "EndTime", "FinishedAt", "Timestamp", "CreatedAt", "StartedAt");
+
+            var statusProp = sessionType.GetProperty("Status");
+            if (statusProp is not null && statusProp.CanWrite)
+            {
+                if (statusProp.PropertyType == typeof(string))
+                    statusProp.SetValue(session, statusText);
+                else if (statusProp.PropertyType.IsEnum && Enum.TryParse(statusProp.PropertyType, statusText, true, out var parsedStatus))
+                    statusProp.SetValue(session, parsedStatus);
+            }
+
+            var filesProp = sessionType.GetProperty("Files") ?? sessionType.GetProperty("Items") ?? sessionType.GetProperty("Entries");
+            if (filesProp?.GetValue(session) is System.Collections.IList fileList)
+            {
+                var elemType = filesProp.PropertyType.IsGenericType
+                    ? filesProp.PropertyType.GetGenericArguments()[0]
+                    : null;
+
+                if (elemType is not null && elemType.GetConstructor(Type.EmptyTypes) is not null)
+                {
+                    foreach (var (fileName, itemStatus) in items)
+                    {
+                        var itemObj = Activator.CreateInstance(elemType);
+                        if (itemObj is null) continue;
+                        SetAnyProperty(itemObj, fileName, "FileName", "Name", "RelativePath");
+                        var itemStatusProp = elemType.GetProperty("Status") ?? elemType.GetProperty("Outcome") ?? elemType.GetProperty("Result");
+                        if (itemStatusProp is not null && itemStatusProp.CanWrite)
+                        {
+                            if (itemStatusProp.PropertyType == typeof(string))
+                                itemStatusProp.SetValue(itemObj, itemStatus);
+                            else if (itemStatusProp.PropertyType.IsEnum && Enum.TryParse(itemStatusProp.PropertyType, itemStatus, true, out var parsedItemStatus))
+                                itemStatusProp.SetValue(itemObj, parsedItemStatus);
+                        }
+                        fileList.Add(itemObj);
+                    }
+                }
+            }
+
+            var saveMethod = historyServiceType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(m => (m.Name.Contains("Add", StringComparison.OrdinalIgnoreCase) ||
+                                      m.Name.Contains("Save", StringComparison.OrdinalIgnoreCase) ||
+                                      m.Name.Contains("Record", StringComparison.OrdinalIgnoreCase)) &&
+                                     m.GetParameters().Length == 1 &&
+                                     m.GetParameters()[0].ParameterType.IsAssignableFrom(sessionType));
+
+            if (saveMethod is not null)
+            {
+                var result = saveMethod.Invoke(historyService, [session]);
+                if (result is Task task)
+                    await task;
+            }
+        }
+        catch { }
+    }
+
+    private static void SetAnyProperty(object target, object value, params string[] names)
+    {
+        var type = target.GetType();
+        foreach (var name in names)
+        {
+            var prop = type.GetProperty(name);
+            if (prop is not null && prop.CanWrite && prop.PropertyType.IsInstanceOfType(value))
+            {
+                prop.SetValue(target, value);
+                return;
+            }
         }
     }
 
@@ -855,8 +1196,10 @@ public sealed class MultiBackupManager
         }
     }
 
-    private static Task ExecuteMtpBackupAsync(
+    private Task ExecuteMtpBackupAsync(
+        IServiceProvider services,
         DetectedDeviceItem device,
+        string cardLabel,
         BackupJobItem job,
         string destRoot,
         string folderTemplate,
@@ -906,17 +1249,20 @@ public sealed class MultiBackupManager
                     return;
                 }
 
+                string sanitizedCard = SanitizePathSegment(cardLabel);
                 string relDir = folderTemplate
                     .Replace("{date}", DateTime.Now.ToString(dateFormat), StringComparison.OrdinalIgnoreCase)
                     .Replace("{camera}", SanitizePathSegment(device.GearLabel), StringComparison.OrdinalIgnoreCase)
-                    .Replace("{card_name}", "InternalStorage", StringComparison.OrdinalIgnoreCase)
+                    .Replace("{card_name}", sanitizedCard, StringComparison.OrdinalIgnoreCase)
                     .Replace("{media_type}", "Media", StringComparison.OrdinalIgnoreCase);
 
                 string outDir = Path.Combine(destRoot, relDir);
                 Directory.CreateDirectory(outDir);
                 job.RecordCreatedDirectory(outDir);
+                string cardFolder = ResolveCardFolderFromTargetDir(outDir, cardLabel);
                 dynamic destFolder = shell.NameSpace(outDir);
 
+                var recordedItems = new List<(string FileName, string Status)>();
                 var sw = Stopwatch.StartNew();
                 int done = 0;
                 foreach (dynamic f in mtpFiles)
@@ -931,6 +1277,7 @@ public sealed class MultiBackupManager
 
                     string fName = f.Name as string ?? $"file_{done}";
                     job.RecordCopiedFile(Path.Combine(outDir, fName));
+                    recordedItems.Add((fName, "Copied"));
 
                     string eta = done > 0 && sw.Elapsed.TotalSeconds > 0.3
                         ? SpeedEstimator.FormatEta(((total - done) * sw.Elapsed.TotalSeconds) / done)
@@ -949,13 +1296,30 @@ public sealed class MultiBackupManager
                     done++;
                 }
 
+                var historyRecord = new BackupHistoryRecord
+                {
+                    CardName = cardLabel,
+                    DestinationFolder = cardFolder,
+                    CompletedAt = DateTime.Now,
+                    Status = "Completed",
+                    Files = recordedItems.Select(x => new BackupHistoryFileRecord
+                    {
+                        FileName = x.FileName,
+                        Status = x.Status
+                    }).ToList()
+                };
+
+                AppendPersistedHistoryAsync(historyRecord).GetAwaiter().GetResult();
+                TrySaveHistorySessionAsync(services, cardLabel, cardFolder, historyRecord.CompletedAt, "Completed", recordedItems).GetAwaiter().GetResult();
+
                 dispatcher.TryEnqueue(() =>
                 {
                     job.StatusText = $"Completed • {done} files";
                     job.MetricsText = $"{done} / {total} files";
-                    job.CurrentFileText = $"Saved to {outDir}";
+                    job.CurrentFileText = $"Saved to {cardFolder}";
                     job.ProgressPercentage = 100;
                     job.State = BackupJobState.Completed;
+                    HistoryUpdated?.Invoke();
                 });
                 tcs.SetResult();
             }
@@ -1006,7 +1370,7 @@ public sealed class MultiBackupManager
             {
                 string name = item.Name as string ?? string.Empty;
                 string ext = Path.GetExtension(name);
-                if (PhotoExtensions.Contains(ext) || VideoAudioExtensions.Contains(ext))
+                if (PhotoExtensions.Contains(ext) || VideoAudioExtensions.Contains(ext) || SidecarExtensions.Contains(ext))
                 {
                     results.Add(item);
                 }
@@ -1014,7 +1378,7 @@ public sealed class MultiBackupManager
         }
     }
 
-    private static List<FileInfo> EnumerateMediaFiles(string root, BackupMode mode)
+    private static List<FileInfo> EnumerateMediaFiles(string root, bool copyPhotos, bool copyVideos, bool includeSidecars, bool fullCardContent)
     {
         var list = new List<FileInfo>();
         var opts = new EnumerationOptions
@@ -1027,13 +1391,11 @@ public sealed class MultiBackupManager
         foreach (var path in Directory.EnumerateFiles(root, "*.*", opts))
         {
             string ext = Path.GetExtension(path);
-            bool include = mode switch
-            {
-                BackupMode.PhotosOnly => PhotoExtensions.Contains(ext),
-                BackupMode.VideosOnly => VideoAudioExtensions.Contains(ext),
-                BackupMode.FullContent => !string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase),
-                _ => PhotoExtensions.Contains(ext) || VideoAudioExtensions.Contains(ext)
-            };
+            bool include = fullCardContent
+                ? !string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
+                : (copyPhotos && PhotoExtensions.Contains(ext)) ||
+                  (copyVideos && VideoAudioExtensions.Contains(ext)) ||
+                  (includeSidecars && SidecarExtensions.Contains(ext));
 
             if (include)
             {
@@ -1183,11 +1545,6 @@ public sealed class MultiBackupManager
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
     private static extern uint CM_Request_Device_EjectW(uint dnDevInst, out int pVetoType, string? pszVetoName, uint ulNameLength, uint ulFlags);
 
-    /// <summary>
-    /// Ejects removable storage through Windows Explorer's native Shell "Eject" verb first,
-    /// falling back to PnP CM_Request_Device_EjectW with a null veto buffer so Windows displays
-    /// its native "Safe To Remove Hardware" system notification.
-    /// </summary>
     public static bool TryEjectDrive(string rootPath)
     {
         try
@@ -1225,7 +1582,7 @@ public sealed class MultiBackupManager
                 if (shell is null)
                     return;
 
-                dynamic? computer = shell.NameSpace(17); // ssfDRIVES (This PC)
+                dynamic? computer = shell.NameSpace(17);
                 dynamic? driveItem = computer?.ParseName(driveRoot);
                 if (driveItem is null)
                     return;
@@ -1251,7 +1608,6 @@ public sealed class MultiBackupManager
         if (!verbInvoked)
             return false;
 
-        // Wait up to 2.5s for Windows Shell to complete dismount & fire its native toast
         for (int i = 0; i < 10; i++)
         {
             Thread.Sleep(250);
@@ -1341,7 +1697,6 @@ public sealed class MultiBackupManager
                     if (diskNum.DeviceType == targetNum.DeviceType && diskNum.DeviceNumber == targetNum.DeviceNumber)
                     {
                         uint ejectTarget = ResolveHighestRemovableDevInst(devInfoData.DevInst);
-                        // Passing null for pszVetoName tells Windows PnP Manager to show its native safe-removal toast
                         uint cr = CM_Request_Device_EjectW(ejectTarget, out _, null, 0, 0);
                         return cr == CR_SUCCESS;
                     }
@@ -1381,6 +1736,7 @@ public sealed class MultiBackupManager
 
         return bestRemovable;
     }
+
     private static bool TryEjectVolumeFallback(string volumeLetter)
     {
         IntPtr handle = CreateFileW($@"\\.\{volumeLetter}", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
@@ -1399,5 +1755,4 @@ public sealed class MultiBackupManager
         }
     }
 }
-
 

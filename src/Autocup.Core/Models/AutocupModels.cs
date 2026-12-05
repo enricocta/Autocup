@@ -5,6 +5,7 @@ public enum BackupMode
     FullContent,
     PhotosOnly,
     VideosOnly,
+    SidecarsOnly,
     PhotosAndVideos
 }
 
@@ -81,6 +82,9 @@ public sealed class IngestionRuleSet
     public bool AutoFormatCard { get; set; } = false;
     public bool AutoEjectCard { get; set; } = true;
     public bool VerifyChecksum { get; set; } = true;
+    public bool CopyPhotos { get; set; } = true;
+    public bool CopyVideos { get; set; } = true;
+    public bool FullCardContent { get; set; } = false;
     public bool MinimizeToTrayOnClose { get; set; } = true;
 
     public BackupMode Mode { get; set; } = BackupMode.PhotosAndVideos;
@@ -163,3 +167,6 @@ public sealed class FileTransferRecord
     public string? ErrorMessage { get; set; }
     public DateTimeOffset ProcessedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+
+

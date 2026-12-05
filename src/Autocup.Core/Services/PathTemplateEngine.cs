@@ -124,3 +124,4 @@ public sealed partial class PathTemplateEngine
     [GeneratedRegex(@"(?<![a-zA-Z])m{1,2}(?![a-zA-Z])")]
     private static partial Regex MonthTokenRegex();
 }
+
