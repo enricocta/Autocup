@@ -3,6 +3,7 @@ using Autocup.App.Services;
 using Autocup.App.Views;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -23,10 +24,14 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadImageW(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ExtractIconExW(string lpszFile, int nIconIndex, out IntPtr phiconLarge, out IntPtr phiconSmall, uint nIcons);
+
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     private bool _isExplicitExit;
+    private bool _trayInitialized;
 
     public IRelayCommand ShowWindowCommand { get; }
 
@@ -35,36 +40,59 @@ public sealed partial class MainWindow : Window
         ShowWindowCommand = new RelayCommand(RestoreWindow);
         InitializeComponent();
 
-        try
+        AppWindow.Resize(new SizeInt32(780, 520));
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            AppWindow.Resize(new SizeInt32(780, 520));
-            if (AppWindow.Presenter is OverlappedPresenter presenter)
-            {
-                presenter.PreferredMinimumWidth = 680;
-                presenter.PreferredMinimumHeight = 460;
-            }
-
-            var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Autocup.ico");
-            if (File.Exists(icoPath))
-            {
-                AppWindow.SetIcon(icoPath);
-                var hwnd = WindowNative.GetWindowHandle(this);
-                var hSmall = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
-                var hBig = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
-                if (hSmall != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_SMALL, hSmall);
-                if (hBig != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, ICON_BIG, hBig);
-            }
-
-            var trayPngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
-            if (File.Exists(trayPngPath))
-            {
-                TrayIcon.IconSource = new BitmapImage(new Uri(trayPngPath));
-            }
+            presenter.PreferredMinimumWidth = 680;
+            presenter.PreferredMinimumHeight = 460;
         }
-        catch { }
 
+        ApplyWindowAndTrayIcons();
+
+        Activated += OnFirstActivated;
         Closed += OnWindowClosed;
         RootNav.SelectedItem = RootNav.MenuItems[0];
+    }
+
+    private void ApplyWindowAndTrayIcons()
+    {
+        var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Autocup.ico");
+        IntPtr hSmall = IntPtr.Zero;
+        IntPtr hBig = IntPtr.Zero;
+
+        if (File.Exists(icoPath))
+        {
+            hSmall = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
+            hBig = LoadImageW(IntPtr.Zero, icoPath, IMAGE_ICON, 32, 32, LR_LOADFROMFILE);
+        }
+
+        if ((hSmall == IntPtr.Zero || hBig == IntPtr.Zero) && !string.IsNullOrEmpty(Environment.ProcessPath))
+        {
+            ExtractIconExW(Environment.ProcessPath, 0, out hBig, out hSmall, 1);
+        }
+
+        var hwnd = WindowNative.GetWindowHandle(this);
+        if (hSmall != IntPtr.Zero)
+            SendMessage(hwnd, WM_SETICON, ICON_SMALL, hSmall);
+
+        if (hBig != IntPtr.Zero)
+        {
+            SendMessage(hwnd, WM_SETICON, ICON_BIG, hBig);
+            AppWindow.SetIcon(Win32Interop.GetIconIdFromIcon(hBig));
+        }
+
+        var trayPngPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.png");
+        if (File.Exists(trayPngPath))
+        {
+            TrayIcon.IconSource = new BitmapImage(new Uri(trayPngPath));
+        }
+    }
+
+    private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (_trayInitialized) return;
+        _trayInitialized = true;
+        try { TrayIcon.ForceCreate(); } catch { }
     }
 
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
